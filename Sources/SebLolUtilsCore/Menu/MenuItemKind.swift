@@ -1,0 +1,14 @@
+public enum MenuItemKind: Equatable, Sendable {
+
+    /// Disabled first line; `showsGameIcon` when the League client or match is detected.
+    case statusLine(title: String, showsGameIcon: Bool)
+    /// Disabled gray line, e.g. a one-time recovery message.
+    case info(title: String)
+    /// Checkmark item with a live subtitle (`NSMenuItem.subtitle`).
+    case toggle(title: String, subtitle: String?, isOn: Bool, isEnabled: Bool, action: MenuAction)
+    /// Clickable row starting with ⚠︎, worded as the fix.
+    case warning(title: String, action: MenuAction)
+    /// Plain item such as About or Quit.
+    case standard(title: String, action: MenuAction, keyEquivalent: String?)
+    case separator
+}
