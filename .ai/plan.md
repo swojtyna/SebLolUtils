@@ -1,13 +1,14 @@
 # Plan
 
 ## Handoff (overwrite each session, ≤ 3 KB)
-- 2026-12-09 late: v0.2 code complete on main (bdd11ce), 527 tests; R2 review + verification fixed; README + release
-  notes (docs/release-notes/v0.2.0.md) done; VERSION 0.2.0; NOT yet tagged/released.
-- v0.2.0 build installed in /Applications for the user's Practice Tool test. Release only after the user's test list:
-  welcome window + second launch, Raw Mouse, Cursor Lock (Input Monitoring grant, flicks, presets, edge pan, inset),
-  Hot Corners (Dock restart only in lobby, back after League quits), Shake, Shortcuts (⌃↑ ⌃←/→ ⌃1 ⌘Space blocked),
-  Restore League Cursor (Accessibility, no false A, A restores cursor, visible Dock doesn't block).
-- Remove leftover TCC entry "S1Spike" if the user wants.
+- 2026-12-09 night: v0.2.0 released (built locally from tag, signed with the stable self-signed identity
+  "SebLolUtils Local Signing"; DR = identifier + certificate leaf). CI tag signing: secrets MACOS_SIGNING_P12_BASE64/
+  _PASSWORD/_IDENTITY; trust step removed (hung on GUI prompt); sign-by-hash without trust is UNVERIFIED on CI —
+  check on the next tag (`Show signature` step must print the certificate leaf).
+- Local builds sign with the same identity via untracked `.signing-identity`.
+- Open user tests: Cursor Lock effectiveness (debug CSV log enabled: ~/Library/Logs/<bundle id>/cursor-lock.csv),
+  minimize/⌘Tab release (window-visibility fix), Hot Corners (user has none), Restore League Cursor in real matches.
+- Later: Developer ID when the user buys an Apple account (users re-grant once).
 
 ## Milestones
 | # | Scope | Owner | Status |
@@ -22,7 +23,7 @@
 | M7 | Cursor Lock (edge guard, lock area menu, Input Monitoring flow) | agent (worktree) | done |
 | M8 | Hot Corners, Shake to Locate, System Shortcuts | agents (worktrees) | done |
 | R2 | Review round (3 + compare) and fixes; user tests spikes in Practice Tool | agents + user | done |
-| M9 | README/previews update, v0.2.0 | architect | todo |
+| M9 | README/previews update, v0.2.0 | architect | done |
 | M5 | Manual verification on this Mac, README with screenshots, v0.1.0 release zip | architect | done |
 
 ## Backlog from prior-art review (2026-12-09, .ai/research/prior-art-*.md)
