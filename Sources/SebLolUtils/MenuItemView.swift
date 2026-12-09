@@ -29,6 +29,12 @@ struct MenuItemView: View {
             Button(title) { perform(action) }
         case let .standard(title, action, keyEquivalent):
             standard(title, action: action, keyEquivalent: keyEquivalent)
+        case let .submenu(title, items):
+            Menu(title) {
+                ForEach(items.indices, id: \.self) { index in
+                    Self(item: items[index], perform: perform)
+                }
+            }
         case .separator:
             Divider()
         }

@@ -9,6 +9,8 @@ public struct FeaturePresentation: Equatable, Sendable {
     public var notice: String?
     /// Option-only item that replaces the toggle while Option is held.
     public var alternate: MenuItemModel?
+    /// Rows placed right after the toggle (and its alternate), e.g. a submenu of the feature's options.
+    public var options: [MenuItemModel]
     public var activity: FeatureActivity
 
     public init(
@@ -16,12 +18,14 @@ public struct FeaturePresentation: Equatable, Sendable {
         warnings: [MenuItemModel] = [],
         notice: String? = nil,
         alternate: MenuItemModel? = nil,
+        options: [MenuItemModel] = [],
         activity: FeatureActivity = .idle,
     ) {
         self.subtitle = subtitle
         self.warnings = warnings
         self.notice = notice
         self.alternate = alternate
+        self.options = options
         self.activity = activity
     }
 }
