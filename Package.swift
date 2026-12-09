@@ -18,7 +18,7 @@ let package = Package(
         .executable(name: "SebLolUtils", targets: ["SebLolUtils"]),
     ],
     targets: [
-        // Pure logic and ports. Foundation only (lint rule no_process_in_core).
+        // Pure logic and ports. Foundation only (lint rules core_imports_foundation_only, no_process_in_core).
         .target(
             name: "SebLolUtilsCore",
             swiftSettings: coreSettings,

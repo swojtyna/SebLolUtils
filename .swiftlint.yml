@@ -149,3 +149,9 @@ custom_rules:
     included: 'Sources/SebLolUtilsCore/'
     message: "Core is pure logic: system access goes through a protocol implemented in the System module"
     severity: error
+  core_imports_foundation_only:
+    name: "Core imports only Foundation"
+    regex: '^[ \t]*(@\w+[ \t]+)?import[ \t]+((typealias|struct|class|enum|protocol|let|var|func)[ \t]+)?+(?!Foundation\b)\w+'
+    included: 'Sources/SebLolUtilsCore/'
+    message: "Core is pure logic: import only Foundation; system frameworks belong in SebLolUtilsSystem"
+    severity: error
