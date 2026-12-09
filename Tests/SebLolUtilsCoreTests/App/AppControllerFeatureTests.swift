@@ -26,6 +26,18 @@ struct AppControllerFeatureTests {
         #expect(feature.lastContext?.hasPermissions == true)
     }
 
+    @Test("Copy Diagnostic Info names the known third-party tools that are running")
+    func diagnosticsNameRunningTools() {
+        let shell = SpyAppShell()
+        let processes = FakeProcessSnapshotSource(ProcessSnapshot(bundleIDs: ["com.lujjjh.LinearMouse"]))
+        let sut = makeSUT(FakeFeature(.hotCorners), settings: FakeSettingsStore(), shell: shell, processes: processes)
+        sut.launch()
+
+        sut.perform(.copyDiagnostics)
+
+        #expect(shell.copied.first?.contains("Other tools running: LinearMouse\n") == true)
+    }
+
     @Test("Feature commands and toggles are routed by id; diagnostics carry the feature's lines")
     func routing() {
         let feature = FakeFeature(.hotCorners)
@@ -54,6 +66,7 @@ private extension AppControllerFeatureTests {
         settings: FakeSettingsStore,
         service: FakePermissionService = FakePermissionService(),
         shell: SpyAppShell = SpyAppShell(),
+        processes: FakeProcessSnapshotSource = FakeProcessSnapshotSource(),
     ) -> AppController {
         let host = FeatureHost(
             features: [feature],
@@ -68,6 +81,7 @@ private extension AppControllerFeatureTests {
             loginItem: FakeLoginItemService(),
             shell: shell,
             info: info,
+            processes: processes,
         ))
     }
 }

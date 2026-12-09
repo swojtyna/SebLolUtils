@@ -16,12 +16,13 @@ struct DiagnosticReportTests {
     Policy: whileFrontmost
     League: match frontmost, client open
     Launch at Login: requires approval, last change failed
+    Other tools running: LinearMouse, Karabiner-Elements
     Raw Mouse: on, status active on 1 device(s)
     Mice: 0
 
     """
 
-    @Test("App and League lines first, then every feature's own lines")
+    @Test("App and League lines first, then running third-party tools, then every feature's own lines")
     func fullText() {
         let sut = DiagnosticReport(
             info: info,
@@ -32,6 +33,7 @@ struct DiagnosticReportTests {
             ),
             policy: .whileFrontmost,
             featureLines: ["Raw Mouse: on, status active on 1 device(s)", "Mice: 0"],
+            runningTools: ["LinearMouse", "Karabiner-Elements"],
         )
 
         #expect(sut.text == expected)
@@ -42,6 +44,6 @@ struct DiagnosticReportTests {
         let sut = DiagnosticReport(info: info, state: AppState(), policy: .whileRunning, featureLines: [])
 
         #expect(sut.text.hasSuffix("Policy: whileRunning\nLeague: match not running, client closed\n"
-            + "Launch at Login: not registered\n"))
+            + "Launch at Login: not registered\nOther tools running: none\n"))
     }
 }

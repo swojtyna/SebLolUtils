@@ -98,6 +98,51 @@ struct FeatureHostPermissionTests {
         #expect(feature.lastContext?.hasPermissions == true)
     }
 
+    @Test("While a feature with a permission is active the host polls; a revocation stops it and shows the warning")
+    func revocationWhileActive() {
+        let feature = FakeFeature(.cursorLock, permissions: [.inputMonitoring])
+        let settings = FakeSettingsStore()
+        settings.setEnabled(true, for: .cursorLock)
+        let service = FakePermissionService(granted: [.inputMonitoring])
+        let timer = FakeTimer()
+        let game = FakeGameMonitor(state: .frontmost)
+        let sut = makeSUT([feature], game: game, settings: settings, permissions: monitor(service, timer))
+        sut.launch()
+        let activeAtStart = feature.lastContext?.isDesired
+        let pollingWhileActive = timer.isRunning
+
+        service.granted = []
+        timer.fire()
+
+        #expect(activeAtStart == true)
+        #expect(pollingWhileActive)
+        #expect(feature.lastContext?.isDesired == false)
+        #expect(feature.lastContext?.hasPermissions == false)
+        #expect(sut.rows.first?.missingPermissions == [.inputMonitoring])
+        #expect(timer.isRunning)
+    }
+
+    @Test("A granted feature that is not active (no match) does not poll; the match starting begins polling")
+    func pollsOnlyWhileActive() {
+        let feature = FakeFeature(.cursorLock, permissions: [.accessibility])
+        let settings = FakeSettingsStore()
+        settings.setEnabled(true, for: .cursorLock)
+        let timer = FakeTimer()
+        let game = FakeGameMonitor()
+        let service = FakePermissionService(granted: [.accessibility])
+        let sut = makeSUT([feature], game: game, settings: settings, permissions: monitor(service, timer))
+        sut.launch()
+        let pollingWithoutMatch = timer.isRunning
+
+        game.send(.frontmost)
+        let pollingInMatch = timer.isRunning
+        game.send(.notRunning)
+
+        #expect(!pollingWithoutMatch)
+        #expect(pollingInMatch)
+        #expect(!timer.isRunning)
+    }
+
     @Test("Open Settings goes to the permission service; shutdown stops polling")
     func openSettingsAndShutdown() {
         let feature = FakeFeature(.cursorLock, permissions: [.accessibility])
@@ -105,8 +150,15 @@ struct FeatureHostPermissionTests {
         settings.setEnabled(true, for: .cursorLock)
         let service = FakePermissionService()
         let timer = FakeTimer()
-        let sut = makeSUT([feature], settings: settings, permissions: monitor(service, timer))
+        let sut = makeSUT(
+            [feature],
+            game: FakeGameMonitor(state: .frontmost),
+            settings: settings,
+            permissions: monitor(service, timer),
+        )
         sut.launch()
+        service.granted = [.accessibility]
+        sut.refreshPermissions()
 
         sut.openSettings(for: .accessibility)
         sut.shutdown()
@@ -126,13 +178,14 @@ private extension FeatureHostPermissionTests {
 
     func makeSUT(
         _ features: [FakeFeature],
+        game: FakeGameMonitor = FakeGameMonitor(),
         system: FakeSystemEvents = FakeSystemEvents(),
         settings: FakeSettingsStore = FakeSettingsStore(),
         permissions: PermissionMonitor,
     ) -> FeatureHost {
         FeatureHost(
             features: features,
-            game: FakeGameMonitor(),
+            game: game,
             system: system,
             settings: settings,
             permissions: permissions,

@@ -7,6 +7,8 @@ public struct AppEnvironment {
     public let loginItem: any LoginItemService
     public let shell: any AppShell
     public let info: AppInfo
+    /// For the third-party tools line of Copy Diagnostic Info.
+    public let processes: any ProcessSnapshotSource
 
     public init(
         features: FeatureHost,
@@ -14,11 +16,13 @@ public struct AppEnvironment {
         loginItem: any LoginItemService,
         shell: any AppShell,
         info: AppInfo,
+        processes: any ProcessSnapshotSource,
     ) {
         self.features = features
         self.settings = settings
         self.loginItem = loginItem
         self.shell = shell
         self.info = info
+        self.processes = processes
     }
 }

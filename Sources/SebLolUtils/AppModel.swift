@@ -67,6 +67,7 @@ private extension AppModel {
             loginItem: SMAppServiceLoginItem(),
             shell: AppKitShell(),
             info: makeAppInfo(),
+            processes: WorkspaceProcessSnapshotSource(),
         ))
     }
 

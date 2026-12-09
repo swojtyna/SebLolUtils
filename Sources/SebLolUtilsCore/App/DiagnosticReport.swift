@@ -1,17 +1,27 @@
-/// The text "Copy Diagnostic Info" puts on the pasteboard for bug reports: app and League lines, then each feature's
-/// own lines (`Feature.diagnostics()`, which carry no personal data).
+/// The text "Copy Diagnostic Info" puts on the pasteboard for bug reports: app and League lines, known third-party
+/// tools that are running (`ThirdPartyTools`), then each feature's own lines (`Feature.diagnostics()`, which carry no
+/// personal data).
 public struct DiagnosticReport: Equatable, Sendable {
 
     public let info: AppInfo
     public let state: AppState
     public let policy: ActivationPolicy
     public let featureLines: [String]
+    /// Names from `ThirdPartyTools.running(in:)`.
+    public let runningTools: [String]
 
-    public init(info: AppInfo, state: AppState, policy: ActivationPolicy, featureLines: [String]) {
+    public init(
+        info: AppInfo,
+        state: AppState,
+        policy: ActivationPolicy,
+        featureLines: [String],
+        runningTools: [String] = [],
+    ) {
         self.info = info
         self.state = state
         self.policy = policy
         self.featureLines = featureLines
+        self.runningTools = runningTools
     }
 
     // MARK: - Public
@@ -37,6 +47,7 @@ private extension DiagnosticReport {
             "Policy: \(policy.rawValue)",
             "League: match \(describe(state.league.match)), client \(state.league.isClientOpen ? "open" : "closed")",
             "Launch at Login: \(describe(state.loginItemStatus))\(state.loginItemFailed ? ", last change failed" : "")",
+            "Other tools running: \(runningTools.isEmpty ? "none" : runningTools.joined(separator: ", "))",
         ]
     }
 

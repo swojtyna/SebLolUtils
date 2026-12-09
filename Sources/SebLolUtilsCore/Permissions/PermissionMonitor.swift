@@ -2,7 +2,8 @@ import Foundation
 
 /// Knows which permissions are granted, for the permissions registered features declare (`track(_:)`); others are
 /// never read. Polls every second only while an enabled feature waits for one, so a grant in System Settings starts
-/// the feature without a relaunch. Asks macOS for each permission at most once per launch.
+/// the feature without a relaunch, or while an active feature uses one, so a revocation stops it. Asks macOS for each
+/// permission at most once per launch.
 @MainActor
 public final class PermissionMonitor {
 
@@ -18,6 +19,7 @@ public final class PermissionMonitor {
     private let timer: any RepeatingTimer
     private var tracked: Set<Permission> = []
     private var needed: Set<Permission> = []
+    private var inUse: Set<Permission> = []
     private var requested: Set<Permission> = []
 
     // MARK: - Lifecycle
@@ -53,6 +55,12 @@ public final class PermissionMonitor {
         updateTimer()
     }
 
+    /// The permissions active features rely on right now; polls while any is in use, to notice a revocation.
+    public func watch(_ permissions: Set<Permission>) {
+        inUse = permissions.intersection(tracked)
+        updateTimer()
+    }
+
     /// Prompts for each missing permission, once per launch.
     public func request(_ permissions: Set<Permission>) {
         for permission in permissions.intersection(tracked).subtracting(granted).subtracting(requested) {
@@ -70,14 +78,14 @@ public final class PermissionMonitor {
 
 private extension PermissionMonitor {
 
-    var isWaiting: Bool {
-        !needed.subtracting(granted).isEmpty
+    var shouldPoll: Bool {
+        !needed.subtracting(granted).isEmpty || !inUse.isEmpty
     }
 
     func updateTimer() {
-        if isWaiting, !timer.isRunning {
+        if shouldPoll, !timer.isRunning {
             timer.start(every: Self.pollInterval) { [weak self] in self?.tick() }
-        } else if !isWaiting, timer.isRunning {
+        } else if !shouldPoll, timer.isRunning {
             timer.stop()
         }
     }

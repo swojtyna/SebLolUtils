@@ -54,11 +54,4 @@ struct LeagueStateTests {
 
         #expect(state.isActive(under: policy) == expected)
     }
-
-    @Test("Suspected pointer tools are named, sorted, unknown ids ignored")
-    func suspectedTools() {
-        let running: Set = ["io.github.heyitaki.cataclysm", "com.lujjjh.LinearMouse", "com.apple.finder"]
-
-        #expect(KnownBundleIDs.suspectedPointerTools(running: running) == ["Cataclysm", "LinearMouse"])
-    }
 }
