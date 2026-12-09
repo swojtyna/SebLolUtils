@@ -6,6 +6,8 @@ public enum SystemSettingNotice: Equatable, Sendable {
     case restoredAfterCrash
     /// The setting was put back in the preferences only (e.g. the private call is gone); it applies at the next login.
     case restoredAtNextLogin
+    /// The journal was too old to trust (the user may have made the same change since): dropped, nothing written.
+    case staleRecordDropped
     /// The journal could not be read; it was moved aside and nothing was written.
     case corruptRecordMovedAside
 }

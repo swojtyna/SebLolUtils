@@ -14,6 +14,7 @@ enum ShakeToLocateAssembly {
             bootSessionID: shared.systemEvents.child().bootSessionID,
             termination: shared.termination.lease(),
             logger: shared.logger(category: "ShakeToLocate"),
+            clock: shared.clock,
         )
     }
 }

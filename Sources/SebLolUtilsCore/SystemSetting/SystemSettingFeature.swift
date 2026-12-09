@@ -38,8 +38,10 @@ public final class SystemSettingFeature<Record: JournalRecord> {
     // MARK: - Public
 
     /// Launch recovery: reads the journal once and applies the record's scope. Returns the record to give back (only
-    /// where the system still holds what the feature wrote); a corrupt journal is moved aside and noticed.
-    public func recover() -> Record? {
+    /// where the system still holds what the feature wrote); a corrupt journal is moved aside and noticed. A record
+    /// `isStale` says is too old to trust (the user may have made the same change since) is dropped and noticed, so a
+    /// persistent restore never undoes a later choice of the user.
+    public func recover(isStale: (Record) -> Bool = { _ in false }) -> Record? {
         let recovery = JournalRecovery(
             journal: journal,
             bootSessionID: bootSessionID,
@@ -51,6 +53,11 @@ public final class SystemSettingFeature<Record: JournalRecord> {
             return nil
         case .corruptMovedAside:
             notice = .corruptRecordMovedAside
+            return nil
+        case .restore(let record) where isStale(record):
+            logger.log(.info, "\(featureName): crash journal too old to restore; dropped without writes")
+            clear()
+            notice = .staleRecordDropped
             return nil
         case .restore(let record):
             return record

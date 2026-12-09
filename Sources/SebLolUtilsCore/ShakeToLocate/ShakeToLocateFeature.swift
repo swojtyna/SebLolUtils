@@ -1,3 +1,5 @@
+import Foundation
+
 /// Disable Shake to Locate: while the match is active, turns "Shake mouse pointer to locate" off and gives the user's
 /// setting back afterwards (match ends or loses focus, toggle off, sleep, quit) and after a crash on the next launch.
 ///
@@ -15,6 +17,7 @@ public final class ShakeToLocateFeature: Feature {
     private let service: any FindCursorService
     private let bootSessionID: String
     private let logger: any LogSink
+    private let clock: any WallClock
     /// Journal, termination lease, notice; released (Restore Now or a user override) until the match ends.
     private let setting: SystemSettingFeature<ShakeToLocateRecord>
     private var context = FeatureContext()
@@ -30,8 +33,10 @@ public final class ShakeToLocateFeature: Feature {
         bootSessionID: String,
         termination: any TerminationGuard,
         logger: any LogSink,
+        clock: any WallClock,
     ) {
         self.service = service
+        self.clock = clock
         self.bootSessionID = bootSessionID
         self.logger = logger
         setting = SystemSettingFeature(
@@ -127,8 +132,13 @@ public final class ShakeToLocateFeature: Feature {
 
 private extension ShakeToLocateFeature {
 
+    enum Constants {
+
+        static let maxRecordAge: TimeInterval = 7 * 24 * 3600
+    }
+
     func recover(_ context: FeatureContext) {
-        guard let record = setting.recover() else {
+        guard let record = setting.recover(isStale: isStale) else {
             return
         }
         if context.isDesired && service.preference() == .disabled {
@@ -141,7 +151,7 @@ private extension ShakeToLocateFeature {
     /// The private call is gone (e.g. after a macOS update) but a crash left shake off: put the preference back with
     /// public CFPreferences, which WindowServer applies at the next login, and drop the record.
     func recoverWithoutSkyLight() {
-        guard let record = setting.recover() else {
+        guard let record = setting.recover(isStale: isStale) else {
             return
         }
         guard service.preference() == .disabled else {
@@ -160,6 +170,15 @@ private extension ShakeToLocateFeature {
         logger.log(.info, "Shake to Locate: preference restored without SkyLight; applies at the next login")
         setting.clear()
         setting.show(.restoredAtNextLogin)
+    }
+
+    /// Older than a week: turning shake off in System Settings writes the same value, so it may be the user's choice
+    /// by now (R2 S-L1). Records without a date (older app versions) are restored as before.
+    func isStale(_ record: ShakeToLocateRecord) -> Bool {
+        guard let savedAt = record.savedAt else {
+            return false
+        }
+        return clock.now.timeIntervalSince(savedAt) > Constants.maxRecordAge
     }
 
     func restoreRecovered(_ record: ShakeToLocateRecord) {
@@ -210,7 +229,7 @@ private extension ShakeToLocateFeature {
     }
 
     func apply(original: FindCursorPreference) {
-        let record = ShakeToLocateRecord(bootSessionID: bootSessionID, original: original)
+        let record = ShakeToLocateRecord(bootSessionID: bootSessionID, original: original, savedAt: clock.now)
         guard setting.save(record, failure: "could not save the journal, nothing changed") else {
             status = .applyFailed
             return

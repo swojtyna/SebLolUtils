@@ -59,7 +59,7 @@ private extension SystemShortcutsMenuText {
         switch notice {
         case .restoredAfterCrash, .restoredAtNextLogin:
             Text.restoredAfterCrash
-        case .corruptRecordMovedAside:
+        case .corruptRecordMovedAside, .staleRecordDropped:
             Text.corruptRecord
         case nil:
             nil

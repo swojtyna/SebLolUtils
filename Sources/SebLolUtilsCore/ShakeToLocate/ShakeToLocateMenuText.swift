@@ -37,6 +37,7 @@ private extension ShakeToLocateMenuText {
         static let restoredAtNextLogin = "✓ Turned Shake to Locate back on · takes effect after you log out"
         static let corruptRecord = "Saved Shake to Locate setting was unreadable · "
             + "check System Settings → Accessibility → Display"
+        static let staleRecord = "Shake to Locate was left off over a week ago · not changed, check System Settings"
         static let applyFailed = "⚠︎ Couldn't turn off Shake to Locate · Try Again"
         static let restorePending = "⚠︎ Shake to Locate not restored · Restore Now"
         static let restoreNow = "Turn Shake to Locate Back On Now"
@@ -51,6 +52,8 @@ private extension ShakeToLocateMenuText {
             Text.restoredAtNextLogin
         case .corruptRecordMovedAside:
             Text.corruptRecord
+        case .staleRecordDropped:
+            Text.staleRecord
         case nil:
             nil
         }
