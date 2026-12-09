@@ -32,6 +32,7 @@ public final class RawMouseController {
     /// -1 without an entry is ours, never the user's choice.
     private var written: [PointerDeviceID: HeldDevice] = [:]
     private var conflicts = ConflictTracker()
+    private var missedScans = MissedScanCounter()
     private var lastHoldFailed = false
 
     // MARK: - Lifecycle
@@ -113,9 +114,18 @@ private extension RawMouseController {
     // MARK: Events
 
     func subscribe() {
-        env.devices.onEvent = { [weak self] _ in self?.reconcile() }
+        env.devices.onEvent = { [weak self] event in self?.handle(event) }
         env.game.onChange = { [weak self] _ in self?.reconcile() }
         env.system.onEvent = { [weak self] event in self?.handle(event) }
+    }
+
+    /// Only a `.removed` event proves a device is gone; any event re-reads everything.
+    func handle(_ event: PointerDeviceEvent) {
+        if case .removed(let id) = event, heldIndex(of: id) != nil {
+            removeHeld(id)
+            persist()
+        }
+        reconcile()
     }
 
     func handle(_ event: SystemEvent) {
@@ -139,8 +149,10 @@ private extension RawMouseController {
         if !isGameActive {
             isSuspended = false
         }
+        let present = env.devices.currentDevices()
+        dropGone(present: Set(present.map(\.id)))
         if isDesired {
-            hold()
+            hold(present)
         } else {
             release()
         }
@@ -168,9 +180,7 @@ private extension RawMouseController {
 
     // MARK: Hold
 
-    func hold() {
-        let present = env.devices.currentDevices()
-        dropVanished(present: Set(present.map(\.id)))
+    func hold(_ present: [PointerDevice]) {
         var failed = false
         for device in present where !hold(device) {
             failed = true
@@ -249,13 +259,16 @@ private extension RawMouseController {
         return false
     }
 
-    func dropVanished(present: Set<PointerDeviceID>) {
-        ignored.formIntersection(present)
-        let vanished = held.map(\.deviceID).filter { !present.contains($0) }
-        guard !vanished.isEmpty else {
+    /// Drops held entries missing from three non-empty scans in a row; an empty scan proves nothing.
+    func dropGone(present: Set<PointerDeviceID>) {
+        if !present.isEmpty {
+            ignored.formIntersection(present)
+        }
+        let gone = missedScans.record(scan: present, tracked: held.map(\.deviceID))
+        guard !gone.isEmpty else {
             return
         }
-        vanished.forEach(removeHeld)
+        gone.forEach(removeHeld)
         persist()
     }
 
@@ -276,8 +289,8 @@ private extension RawMouseController {
     func restore(_ entry: HeldDevice) -> Bool {
         let id = entry.deviceID
         guard let current = env.devices.acceleration(of: id) else {
-            // Unreadable but still present (HID down after wake): keep it and retry on the next tick.
-            return !env.devices.currentDevices().contains { $0.id == id }
+            // Unreadable (HID down after wake): keep it; `dropGone` decides when the device is really gone.
+            return false
         }
         guard current == Self.rawValue else {
             return true
@@ -389,5 +402,6 @@ private extension RawMouseController {
     func removeHeld(_ id: PointerDeviceID) {
         held.removeAll { $0.registryID == id.registryID }
         conflicts.forget(id)
+        missedScans.forget(id)
     }
 }
