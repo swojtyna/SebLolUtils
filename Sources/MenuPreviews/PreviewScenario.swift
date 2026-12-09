@@ -1,6 +1,6 @@
 import SebLolUtilsCore
 
-/// One representative `AppState` rendered into `docs/images/<fileName>.png`.
+/// One representative `AppState` with all six features rendered into `docs/images/<fileName>.png`.
 struct PreviewScenario {
 
     let fileName: String
@@ -8,50 +8,73 @@ struct PreviewScenario {
     /// Draws the Option alternates in place of the items they replace, as NSMenu does while Option is held.
     var isOptionHeld = false
 
+    static let noGame = LeagueState(match: .notRunning, isClientOpen: false)
     static let lobby = LeagueState(match: .notRunning, isClientOpen: true)
+    static let match = LeagueState(match: .frontmost, isClientOpen: true)
+
+    /// v0.2 in a match: five features on and working, Restore League Cursor off.
+    static let playing = PreviewFeatures(
+        rawMouse: .active(deviceCount: 1),
+        cursorLock: lockedArea.map(CursorLockStatus.locked) ?? .noWindow,
+        hotCorners: .active(count: 2),
+        shake: .active,
+        shortcuts: .active(count: 12),
+    )
 
     static let all: [Self] = [
-        Self(fileName: "menu-no-game", state: rawMouse(enabled: false, .off)),
-        Self(fileName: "menu-lobby", state: rawMouse(.waitingForGame, league: lobby)),
-        Self(fileName: "menu-in-match", state: inMatch(.active(deviceCount: 1))),
-        Self(fileName: "menu-in-match-option", state: inMatch(.active(deviceCount: 1)), isOptionHeld: true),
-        Self(fileName: "menu-write-failed", state: inMatch(.writeFailed)),
+        Self(fileName: "menu-no-game", state: state(noGame, PreviewFeatures())),
+        Self(fileName: "menu-lobby", state: state(lobby, lobbyFeatures)),
+        Self(fileName: "menu-in-match", state: state(match, playing, loginItem: .enabled)),
+        Self(fileName: "menu-in-match-option", state: state(match, playing, loginItem: .enabled), isOptionHeld: true),
+        Self(fileName: "menu-write-failed", state: state(match, with(rawMouse: .writeFailed), loginItem: .enabled)),
         Self(
             fileName: "menu-conflict",
-            state: inMatch(.conflict(deviceName: "Gaming Mouse", suspectedApps: [])),
+            state: state(match, with(rawMouse: .conflict(deviceName: "Gaming Mouse", suspectedApps: []))),
         ),
-        Self(fileName: "menu-restore-pending", state: rawMouse(.restorePending, league: lobby, loginItem: .enabled)),
-        Self(fileName: "menu-restored-after-crash", state: rawMouse(.waitingForGame, notice: .restoredAfterCrash)),
+        Self(fileName: "menu-restore-pending", state: state(lobby, restorePending, loginItem: .enabled)),
+        Self(fileName: "menu-restored-after-crash", state: state(noGame, restoredAfterCrash)),
+        Self(fileName: "menu-permission", state: state(noGame, needsInputMonitoring)),
     ]
+}
 
-    private static func inMatch(_ status: RawMouseStatus) -> AppState {
-        rawMouse(status, league: LeagueState(match: .frontmost, isClientOpen: true), loginItem: .enabled)
+// MARK: - Private
+
+private extension PreviewScenario {
+
+    static let lockedArea = LockAreaResolver.resolve(
+        .gameWindow,
+        window: DetectedWindow(frame: PreviewFeatures.display.bounds, mode: .displaySized),
+        displays: [PreviewFeatures.display],
+    )
+
+    static let lobbyFeatures = PreviewFeatures(
+        rawMouse: .waitingForGame,
+        cursorLock: .waitingForGame,
+        hotCorners: .active(count: 2),
+        shake: .idle,
+    )
+
+    static let restorePending = PreviewFeatures(rawMouse: .restorePending, hotCorners: .active(count: 2))
+
+    static let restoredAfterCrash = PreviewFeatures(rawMouse: .waitingForGame, rawMouseNotice: .restoredAfterCrash)
+
+    static let needsInputMonitoring = PreviewFeatures(
+        rawMouse: .waitingForGame,
+        cursorLock: .needsPermission,
+        cursorLockMissing: [.inputMonitoring],
+    )
+
+    static func with(rawMouse: RawMouseStatus) -> PreviewFeatures {
+        var features = playing
+        features.rawMouse = rawMouse
+        return features
     }
 
-    /// The menu with Raw Mouse as the only registered feature, as `FeatureHost` would report it.
-    private static func rawMouse(
-        enabled: Bool = true,
-        _ status: RawMouseStatus,
-        notice: RecoveryNotice? = nil,
-        league: LeagueState = LeagueState(match: .notRunning, isClientOpen: false),
+    static func state(
+        _ league: LeagueState,
+        _ features: PreviewFeatures,
         loginItem: LoginItemStatus = .notRegistered,
     ) -> AppState {
-        let presentation = RawMouseMenuText.presentation(
-            isEnabled: enabled,
-            status: status,
-            notice: notice,
-            league: league,
-        )
-        return AppState(
-            league: league,
-            features: [
-                FeatureRowState(
-                    descriptor: RawMouseMenuText.descriptor,
-                    isEnabled: enabled,
-                    presentation: presentation,
-                ),
-            ],
-            loginItemStatus: loginItem,
-        )
+        AppState(league: league, features: features.rows(league), loginItemStatus: loginItem)
     }
 }
