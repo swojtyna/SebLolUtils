@@ -159,3 +159,9 @@ decision, USD 99/yr). macOS 26: user may have to allow the app under System Sett
   Mouse / Stop macOS interrupting / Experimental; subtitles ≤ 45 chars (MenuTextLengthTests). First launch shows a
   one-screen welcome window (WelcomePolicy/WelcomeContent in Core, AppShell.showWelcome); launching a second copy posts
   a bundle-scoped distributed notification so the running copy shows the welcome window, then the second copy quits.
+- **ADR-027 (2026-12-09) Live permission reads.** `PermissionService.probe` returns every raw macOS answer
+  (`PermissionProbe`); Core decides. Live check = `IOHIDCheckAccess` (PostEvent for Accessibility, ListenEvent for Input
+  Monitoring); `AXIsProcessTrusted` and `CGPreflight…` are per-process caches, used only for "needs relaunch" (preflight
+  false while the live check grants) or when there is no entry. Re-read on `com.apple.accessibility.api` and
+  `com.apple.tcc.access.changed`, plus the 1 s poll. Still denied 10 s after Allow…/prompt: remove-and-add hint row
+  (ad-hoc builds leave stale cdhash-bound entries). Diagnostics print the raw answers. See research/permissions.md.

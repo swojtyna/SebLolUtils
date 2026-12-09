@@ -62,13 +62,28 @@ struct PermissionGrantWhileRunningTests {
         #expect(feature.lastContext?.hasPermissions == true)
     }
 
-    func makeSUT() -> FeatureHost {
+    @Test("Still denied 10 s after Allow…: the row carries the stale entry, and the diagnostics the raw answers")
+    func staleEntry() {
+        let clock = FakeClock()
+        let sut = makeSUT(clock: clock)
+        sut.launch()
+        sut.toggle(.cursorRestore)
+        sut.openSettings(for: .accessibility)
+
+        clock.advance(by: PermissionMonitor.staleHintDelay)
+        timer.fire()
+
+        #expect(sut.rows.first?.stalePermissions == [.accessibility])
+        #expect(sut.diagnostics().first?.hasPrefix("Accessibility: HIDCheckAccess(PostEvent)=denied") == true)
+    }
+
+    func makeSUT(clock: FakeClock? = nil) -> FeatureHost {
         FeatureHost(
             features: [feature],
             game: FakeGameMonitor(),
             system: FakeSystemEvents(),
             settings: settings,
-            permissions: PermissionMonitor(service: service, timer: timer),
+            permissions: PermissionMonitor(service: service, timer: timer, clock: clock),
         )
     }
 }

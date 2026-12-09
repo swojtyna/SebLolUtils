@@ -62,7 +62,7 @@ private extension AppModel {
             game: shared.game,
             system: shared.systemEvents.child(),
             settings: settings,
-            permissions: PermissionMonitor(service: TCCPermissionService(), timer: DispatchRepeatingTimer()),
+            permissions: makePermissionMonitor(shared),
         )
         return AppController(environment: AppEnvironment(
             features: host,
@@ -72,6 +72,16 @@ private extension AppModel {
             info: makeAppInfo(),
             processes: WorkspaceProcessSnapshotSource(),
         ))
+    }
+
+    /// Re-reads on both macOS change notifications, and polls while a feature waits (.ai/research/permissions.md).
+    static func makePermissionMonitor(_ shared: SharedAdapters) -> PermissionMonitor {
+        PermissionMonitor(
+            service: TCCPermissionService(),
+            timer: DispatchRepeatingTimer(),
+            clock: shared.clock,
+            signals: [AccessibilityChangeSignal(), TCCChangeSignal()],
+        )
     }
 
     /// Order inside each menu group (`FeatureDescriptor.group`). A new feature adds its assembly here (one line).
