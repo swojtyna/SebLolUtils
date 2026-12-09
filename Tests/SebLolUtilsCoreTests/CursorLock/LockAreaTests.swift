@@ -150,4 +150,23 @@ struct LockAreaTests {
         #expect(draft.sizeText(width: 1728, height: 1117, displayID: "B") == "1728 × 1117 pt (3456 × 2234 px)")
         #expect(draft.sizeText(width: 1728, height: 1117, displayID: "A") == "1728 × 1117 pt")
     }
+
+    @Test("Custom… position: centered, or whole points from the display's top-left; negative or text is rejected")
+    func anchor() {
+        #expect(CustomAreaForm.anchor(isCentered: true, x: "junk", y: "") == .success(.centered))
+        #expect(CustomAreaForm.anchor(isCentered: false, x: " 10", y: "20 ") == .success(.offset(x: 10, y: 20)))
+        #expect(CustomAreaForm.anchor(isCentered: false, x: "-5", y: "0") == .failure(.badOffset))
+        #expect(CustomAreaForm.anchor(isCentered: false, x: "left", y: "0") == .failure(.badOffset))
+    }
+
+    @Test("The Custom… dialog keeps a stored offset")
+    func draftOffset() {
+        let setting = LockAreaSetting(kind: .size(width: 1600, height: 900, anchor: .offset(x: 30, y: 40)))
+
+        let draft = CustomAreaDraft.initial(area: nil, setting: setting, displays: [big])
+
+        #expect(!draft.isCentered)
+        #expect(draft.offsetX == 30)
+        #expect(draft.offsetY == 40)
+    }
 }

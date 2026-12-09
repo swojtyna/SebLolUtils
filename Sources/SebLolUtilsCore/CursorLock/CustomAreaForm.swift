@@ -12,6 +12,17 @@ public enum CustomAreaForm {
         }
         return .success(CustomAreaSize(width: parsedWidth, height: parsedHeight))
     }
+
+    /// Centered, or the top-left corner in whole, non-negative points from the display's top-left corner.
+    public static func anchor(isCentered: Bool, x: String, y: String) -> Result<LockAnchor, CustomAreaError> {
+        guard !isCentered else {
+            return .success(.centered)
+        }
+        guard let parsedX = number(x), let parsedY = number(y), parsedX >= 0, parsedY >= 0 else {
+            return .failure(.badOffset)
+        }
+        return .success(.offset(x: parsedX, y: parsedY))
+    }
 }
 
 // MARK: - Private

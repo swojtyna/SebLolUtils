@@ -7,13 +7,26 @@ public struct CustomAreaDraft: Equatable, Sendable {
     public let displays: [LockDisplay]
     public let selectedDisplayID: String?
     public let isCentered: Bool
+    /// The stored position when not centered, in points from the display's top-left corner.
+    public let offsetX: Double
+    public let offsetY: Double
 
-    public init(width: Double, height: Double, displays: [LockDisplay], selectedDisplayID: String?, isCentered: Bool) {
+    public init(
+        width: Double,
+        height: Double,
+        displays: [LockDisplay],
+        selectedDisplayID: String?,
+        isCentered: Bool,
+        offsetX: Double = 0,
+        offsetY: Double = 0,
+    ) {
         self.width = width
         self.height = height
         self.displays = displays
         self.selectedDisplayID = selectedDisplayID
         self.isCentered = isCentered
+        self.offsetX = offsetX
+        self.offsetY = offsetY
     }
 
     // MARK: - Public
@@ -21,16 +34,18 @@ public struct CustomAreaDraft: Equatable, Sendable {
     /// Prefilled from the area in effect (e.g. the detected game window's size and display), else 1920 × 1080 on the
     /// first display.
     public static func initial(area: LockArea?, setting: LockAreaSetting, displays: [LockDisplay]) -> Self {
-        var isCentered = true
-        if case .size(_, _, .offset) = setting.kind {
-            isCentered = false
+        var offset: (x: Double, y: Double)?
+        if case let .size(_, _, .offset(x, y)) = setting.kind {
+            offset = (x, y)
         }
         return Self(
             width: area?.rect.width ?? Constants.fallbackWidth,
             height: area?.rect.height ?? Constants.fallbackHeight,
             displays: displays,
             selectedDisplayID: area?.display?.id ?? displays.first?.id,
-            isCentered: isCentered,
+            isCentered: offset == nil,
+            offsetX: offset?.x ?? 0,
+            offsetY: offset?.y ?? 0,
         )
     }
 
