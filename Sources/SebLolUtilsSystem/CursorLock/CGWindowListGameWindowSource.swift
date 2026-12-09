@@ -63,12 +63,12 @@ private extension CGWindowListGameWindowSource {
 
     func lockDisplay(_ id: CGDirectDisplayID, name: String?) -> LockDisplay {
         let bounds = CGDisplayBounds(id)
-        let pixelWidth = CGDisplayCopyDisplayMode(id).map { Double($0.pixelWidth) } ?? bounds.width
+        let pixelWidth = CGDisplayCopyDisplayMode(id).map { Double($0.pixelWidth) }
         let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue()
         return LockDisplay(
             id: uuid.flatMap { CFUUIDCreateString(nil, $0) as String? } ?? "display-\(id)",
             bounds: ScreenRect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: bounds.height),
-            scale: bounds.width > 0 ? pixelWidth / bounds.width : 1,
+            scale: LockDisplay.scale(pixelWidth: pixelWidth, pointWidth: bounds.width),
             name: name ?? "Display \(id)",
         )
     }
