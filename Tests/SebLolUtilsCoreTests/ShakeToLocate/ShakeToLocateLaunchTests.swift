@@ -18,7 +18,7 @@ struct ShakeToLocateLaunchTests {
         #expect(fakes.service.calls == [.setDisabled(false)])
         #expect(fakes.journal.stored == .none)
         #expect(sut.presentation(for: FeatureContext()).notice
-            == "✓ Restored Shake to Locate after SebLolUtils quit unexpectedly")
+            == "✓ Restored Shake to Locate after a crash")
     }
 
     @Test("The preference survives reboot, so a record from another boot is restored too")
@@ -67,7 +67,7 @@ struct ShakeToLocateLaunchTests {
 
         #expect(fakes.service.calls.isEmpty)
         #expect(fakes.journal.operations == [.moveCorruptAside])
-        #expect(sut.presentation(for: FeatureContext()).notice?.hasPrefix("Saved Shake to Locate setting") == true)
+        #expect(sut.presentation(for: FeatureContext()).notice?.hasPrefix("Saved Shake to Locate") == true)
     }
 
     @Test("Clear Notice drops the notice")
@@ -96,7 +96,7 @@ struct ShakeToLocateLaunchTests {
         #expect(fakes.service.stored == .enabled)
         #expect(fakes.journal.stored == .none)
         #expect(sut.presentation(for: FeatureContext()).notice
-            == "✓ Turned Shake to Locate back on · takes effect after you log out")
+            == "✓ Shake to Locate back on after you log out")
         #expect(sut.presentation(for: FeatureContext()).subtitle == "Not available on this version of macOS")
     }
 
@@ -147,7 +147,7 @@ struct ShakeToLocateLaunchTests {
         #expect(fakes.service.calls.isEmpty)
         #expect(fakes.journal.stored == .none)
         #expect(sut.presentation(for: FeatureContext()).notice
-            == "Shake to Locate was left off over a week ago · not changed, check System Settings")
+            == "Shake to Locate off for a week · left as is")
     }
 
     @Test("A record younger than a week, or one without a date (older app version), is restored")

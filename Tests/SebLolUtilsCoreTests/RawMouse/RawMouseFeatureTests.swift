@@ -32,7 +32,7 @@ struct RawMouseFeatureTests {
         sut.launch(FeatureContext())
 
         #expect(fakes.devices.writes == [.write(1_000, m1.id)])
-        #expect(sut.presentation(for: FeatureContext()).notice?.hasPrefix("✓ Restored pointer settings") == true)
+        #expect(sut.presentation(for: FeatureContext()).notice?.hasPrefix("✓ Restored mouse acceleration") == true)
     }
 
     @Test("Reconcile applies the toggle during a match; the same context again writes nothing")

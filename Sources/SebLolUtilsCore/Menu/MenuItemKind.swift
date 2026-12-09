@@ -2,7 +2,7 @@ public enum MenuItemKind: Equatable, Sendable {
 
     /// Disabled first line; `showsGameIcon` when the League client or match is detected.
     case statusLine(title: String, showsGameIcon: Bool)
-    /// Small title over a group of items (`NSMenuItem.sectionHeader`), e.g. "During a match" over the features.
+    /// Small title over a group of items (`NSMenuItem.sectionHeader`), e.g. "Mouse" over its features.
     case sectionHeader(title: String)
     /// Disabled gray line, e.g. a one-time recovery message.
     case info(title: String)

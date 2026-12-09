@@ -42,10 +42,10 @@ struct ShakeToLocateMenuTextTests {
         SubtitleRow(true, .idle, lobby, "Applies when the match starts"),
         SubtitleRow(true, .idle, inMatch, "Paused until the match ends"),
         SubtitleRow(true, .idle, background, "Paused while the game is in the background"),
-        SubtitleRow(true, .active, inMatch, "Shake to locate off · restores when the match ends"),
+        SubtitleRow(true, .active, inMatch, "Off · back when the match ends"),
         SubtitleRow(true, .alreadyOff, inMatch, "Already off in System Settings"),
         SubtitleRow(true, .unrecognizedSetting, inMatch, "Left alone · unusual value in preferences"),
-        SubtitleRow(true, .applyFailed, inMatch, "Failed – your settings are unchanged"),
+        SubtitleRow(true, .applyFailed, inMatch, "Failed · your setting is unchanged"),
         SubtitleRow(true, .restorePending, noGame, "Restore pending"),
         SubtitleRow(false, .unavailable, noGame, "Not available on this version of macOS"),
     ]
@@ -96,7 +96,7 @@ struct ShakeToLocateMenuTextTests {
 
         #expect(presentation.alternate == MenuItemModel(
             .standard(
-                title: "Turn Shake to Locate Back On Now",
+                title: "Restore Shake to Locate Now",
                 action: .feature(.shakeToLocate, .restoreNow),
                 keyEquivalent: nil,
             ),

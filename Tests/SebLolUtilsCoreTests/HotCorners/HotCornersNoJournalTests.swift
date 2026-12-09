@@ -23,7 +23,7 @@ struct HotCornersNoJournalTests {
         #expect(fakes.corners.writes.isEmpty)
         #expect(fakes.dock.restarts == 0)
         #expect(sut.status == .noJournal)
-        #expect(presentation.subtitle == "Off · nowhere to save your settings for restore")
+        #expect(presentation.subtitle == "Off · can't save your settings to restore")
         #expect(presentation.warnings.count == 1)
     }
 }

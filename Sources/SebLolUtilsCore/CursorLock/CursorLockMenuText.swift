@@ -4,6 +4,7 @@ public enum CursorLockMenuText {
     public static let descriptor = FeatureDescriptor(
         id: .cursorLock,
         title: "Cursor Lock",
+        group: .mouse,
         offSubtitle: "Keeps the cursor inside the game window",
         permissions: [.inputMonitoring],
     )
@@ -13,8 +14,8 @@ public enum CursorLockMenuText {
 
     /// Shown under the toggle while Input Monitoring is missing: why macOS asks, in plain words.
     public static let permissionExplainer = [
-        "macOS calls watching the pointer “Input Monitoring”.",
-        "SebLolUtils never reads typing or changes input.",
+        "Input Monitoring lets it watch the pointer",
+        "It never reads typing or changes input",
     ]
 
     // MARK: - Public
@@ -75,11 +76,11 @@ private extension CursorLockMenuText {
         static let locked = "Active · cursor kept in the lock area"
         static let noWindow = "Looking for the game window"
         static let deferred = "Starts when you release the mouse button"
-        static let tapFailed = "Couldn't start · the cursor is free"
-        static let retry = "⚠︎ Couldn't start Cursor Lock · Try Again"
+        static let tapFailed = "Failed · the cursor is free"
+        static let retry = "⚠︎ Cursor Lock failed · Try Again"
         static let custom = "Custom…"
         static let edgeInset = "Keep 2 pt Off Top & Shared Edges"
-        static let edgeInsetSubtitle = "Avoids the cursor bug there · no edge pan on those edges"
+        static let edgeInsetSubtitle = "Avoids the cursor bug · no edge pan there"
     }
 
     static var retryWarning: MenuItemModel {

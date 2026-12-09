@@ -5,6 +5,7 @@ public enum HotCornersMenuText {
     public static let descriptor = FeatureDescriptor(
         id: .hotCorners,
         title: "Disable Hot Corners",
+        group: .stopInterrupting,
         offSubtitle: Text.offSubtitle,
     )
 
@@ -32,14 +33,13 @@ private extension HotCornersMenuText {
 
     enum Text {
 
-        static let offSubtitle = "Off while League is running · Dock restarts once"
-        static let restoredAfterCrash = "✓ Restored Hot Corners after SebLolUtils quit unexpectedly"
-        static let corruptRecord = "Saved Hot Corners were unreadable · "
-            + "check System Settings → Desktop & Dock → Hot Corners"
-        static let applyFailed = "⚠︎ Couldn't turn off Hot Corners · Try Again"
+        static let offSubtitle = "Off for the whole League session"
+        static let restoredAfterCrash = "✓ Restored Hot Corners after a crash"
+        static let corruptRecord = "Saved Hot Corners unreadable · check Desktop & Dock"
+        static let applyFailed = "⚠︎ Disable Hot Corners failed · Try Again"
         static let restorePending = "⚠︎ Hot Corners not restored · Restore Now"
         static let restoreNow = "Restore Hot Corners Now"
-        static let noJournal = "⚠︎ Can't save restore data (Application Support) · Copy Diagnostic Info"
+        static let noJournal = "⚠︎ Can't save restore data · Copy Diagnostic Info"
     }
 
     static func subtitle(isEnabled: Bool, status: HotCornersStatus, league: LeagueState) -> String {
@@ -61,13 +61,13 @@ private extension HotCornersMenuText {
         case .restoreDeferred:
             "Restores them after this match"
         case .paused:
-            "Restored · off again next time League starts"
+            "Restored · off again next League session"
         case .managed:
             "Managed by your organization · not changed"
         case .noJournal:
-            "Off · nowhere to save your settings for restore"
+            "Off · can't save your settings to restore"
         case .applyFailed:
-            "Failed – your Hot Corners are unchanged"
+            "Failed · your Hot Corners are unchanged"
         case .restorePending:
             "Restore pending"
         case .off, .waitingForGame:

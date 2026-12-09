@@ -71,7 +71,7 @@ private extension AppModel {
         ))
     }
 
-    /// Menu order. A new feature adds its assembly here (one line).
+    /// Order inside each menu group (`FeatureDescriptor.group`). A new feature adds its assembly here (one line).
     static func makeFeatures(_ shared: SharedAdapters) -> [any Feature] {
         [
             RawMouseAssembly.make(shared),

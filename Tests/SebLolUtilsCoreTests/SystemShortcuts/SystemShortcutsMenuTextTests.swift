@@ -30,8 +30,8 @@ struct SystemShortcutsMenuTextTests {
         "Status maps to subtitle and icon activity",
         arguments: [
             (SystemShortcutsStatus.idle, nil, FeatureActivity.idle),
-            (.active(count: 3), "Shortcuts blocked · restored when the match ends", .active),
-            (.applyFailed(count: 1), "Failed – some shortcuts still work", .attention),
+            (.active(count: 3), "Blocked · back when the match ends", .active),
+            (.applyFailed(count: 1), "Failed · some shortcuts still work", .attention),
             (.restorePending, "Restore pending", .attention),
             (.conflict(count: 2), "2 turned back on by another app", .attention),
         ] as [(SystemShortcutsStatus, String?, FeatureActivity)],

@@ -19,11 +19,11 @@ struct MenuModelFeatureTests {
         #expect(toggles == ["Raw Mouse", "Disable Hot Corners", "Launch at Login"])
     }
 
-    @Test("No registered feature: no During a match section at all")
+    @Test("No registered feature: no feature section at all")
     func noFeaturesNoSection() {
         let items = MenuModel(state: AppState()).items
 
-        #expect(!items.contains(MenuItemModel(.sectionHeader(title: "During a match"))))
+        #expect(!items.contains { if case .sectionHeader = $0.kind { true } else { false } })
         #expect(items.count(where: { $0.kind == .separator }) == 1)
     }
 

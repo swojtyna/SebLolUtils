@@ -166,7 +166,7 @@ struct ShakeToLocateFeatureTests {
         #expect(fakes.journal.stored == .none)
         let retry = MenuAction.feature(.shakeToLocate, .retry)
         #expect(sut.presentation(for: match).warnings.first?.kind
-            == .warning(title: "⚠︎ Couldn't turn off Shake to Locate · Try Again", action: retry))
+            == .warning(title: "⚠︎ Disable Shake to Locate failed · Try Again", action: retry))
     }
 
     @Test("Try Again after a failed apply tries once more")
