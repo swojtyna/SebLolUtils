@@ -30,7 +30,12 @@ jobs:
           swift --version
 
       - name: Install SwiftLint
-        run: command -v swiftlint || brew install swiftlint
+        env:
+          SWIFTLINT_VERSION: 0.63.1
+        run: |
+          curl -fsSL -o /tmp/swiftlint.zip "https://github.com/realm/SwiftLint/releases/download/${SWIFTLINT_VERSION}/portable_swiftlint.zip"
+          sudo unzip -o -q /tmp/swiftlint.zip swiftlint -d /usr/local/bin
+          swiftlint version
 
       - name: Lint, build, test, 0.04 s gate
         run: scripts/check.sh

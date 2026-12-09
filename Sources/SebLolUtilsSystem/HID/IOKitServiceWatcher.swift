@@ -43,7 +43,7 @@ nonisolated private extension IOKitServiceWatcher {
             type,
             IOServiceMatching(className),
             { refcon, iterator in
-                IOKitServiceWatcher.drain(iterator)
+                drainIOIterator(iterator)
                 guard let refcon else { return }
                 let onChange = Unmanaged<IOKitServiceWatcher>.fromOpaque(refcon).takeUnretainedValue().onChange
                 MainActor.assumeIsolated { onChange() }
@@ -54,15 +54,7 @@ nonisolated private extension IOKitServiceWatcher {
         guard result == KERN_SUCCESS else { return false }
         iterators.append(iterator)
         // The notification is armed only after the iterator has been emptied once.
-        Self.drain(iterator)
+        drainIOIterator(iterator)
         return true
-    }
-
-    static func drain(_ iterator: io_iterator_t) {
-        var service = IOIteratorNext(iterator)
-        while service != 0 {
-            IOObjectRelease(service)
-            service = IOIteratorNext(iterator)
-        }
     }
 }
