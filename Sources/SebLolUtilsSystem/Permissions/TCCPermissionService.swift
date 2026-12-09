@@ -1,10 +1,11 @@
 import AppKit
-import ApplicationServices
 import CoreGraphics
 import SebLolUtilsCore
 
-/// `PermissionService` over the public TCC APIs: `AXIsProcessTrusted[WithOptions]` for Accessibility and
-/// `CGPreflightListenEventAccess` / `CGRequestListenEventAccess` for Input Monitoring. Status reads never prompt.
+/// `PermissionService` over the public TCC APIs: `CGPreflightPostEventAccess` / `CGRequestPostEventAccess` for
+/// Accessibility (the only feature needing it, Cursor Restore, posts a key press; macOS lists that grant under
+/// Accessibility, so status and the post call can never disagree) and `CGPreflightListenEventAccess` /
+/// `CGRequestListenEventAccess` for Input Monitoring. Status reads never prompt.
 /// Grants are bound to the code signature: an ad-hoc signed update loses them, and the menu shows the warning again.
 public final class TCCPermissionService: PermissionService {
 
@@ -34,7 +35,7 @@ public final class TCCPermissionService: PermissionService {
     public func status(_ permission: Permission) -> PermissionStatus {
         let isGranted = switch permission {
         case .accessibility:
-            AXIsProcessTrusted()
+            CGPreflightPostEventAccess()
         case .inputMonitoring:
             CGPreflightListenEventAccess()
         }
@@ -44,9 +45,7 @@ public final class TCCPermissionService: PermissionService {
     public func request(_ permission: Permission) {
         switch permission {
         case .accessibility:
-            // The value of `kAXTrustedCheckOptionPrompt`, a C global Swift 6 will not read across isolation domains.
-            let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
-            _ = AXIsProcessTrustedWithOptions(options)
+            _ = CGRequestPostEventAccess()
         case .inputMonitoring:
             _ = CGRequestListenEventAccess()
         }
