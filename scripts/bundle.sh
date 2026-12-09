@@ -45,6 +45,7 @@ bin="$(swift build -c release "${arch_flags[@]}" --show-bin-path)/$app_name"
 step "assemble $app (version $VERSION, build $build_number)"
 rm -rf "$app" "$zip" "$stage"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 
 # swiftbuild stamps the binary with sdk = deployment target, which makes macOS apply old-SDK compatibility behaviour.
 # Restore the real SDK version. Drop this once SwiftPM stamps the SDK correctly (re-check on each Swift release).
@@ -61,6 +62,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleDisplayName</key><string>$app_name</string>
     <key>CFBundleExecutable</key><string>$app_name</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleIdentifier</key><string>$bundle_id</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundleName</key><string>$app_name</string>
