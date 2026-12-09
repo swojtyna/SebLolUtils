@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+#
+# lint-hook: Claude Code PostToolUse hook (Edit/Write/MultiEdit).
+# Reads the event JSON from stdin; for a .swift file in a project with .swiftlint.yml:
+#   1. auto-fixes what SwiftLint can fix (--fix),
+#   2. reports remaining violations to the agent (stderr + exit 2).
+# Exit: 0 clean or not applicable, 2 violations remain.
+
+set -euo pipefail
+
+project_dir="${CLAUDE_PROJECT_DIR:-$PWD}"
+file="$(jq -r '.tool_input.file_path // empty')"
+
+[[ "$file" == *.swift ]] || exit 0
+[[ "$file" == "$project_dir"/* ]] || exit 0
+[[ -f "$file" ]] || exit 0
+[[ -f "$project_dir/.swiftlint.yml" ]] || exit 0
+
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+command -v swiftlint >/dev/null 2>&1 || exit 0
+
+cd "$project_dir"
+swiftlint lint --fix --quiet "$file" >/dev/null 2>&1 || true
+violations="$(swiftlint lint --quiet "$file" 2>/dev/null | sed "s|$project_dir/||")" || true
+
+if [[ -n "$violations" ]]; then
+    {
+        echo "SwiftLint: fix these before finishing (file already auto-fixed with --fix):"
+        echo "$violations"
+    } >&2
+    exit 2
+fi

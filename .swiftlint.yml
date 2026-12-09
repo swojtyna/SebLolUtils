@@ -1,0 +1,151 @@
+excluded:
+  - .build
+  - build
+  - DerivedData
+
+disabled_rules:
+  - todo
+
+opt_in_rules:
+  - one_declaration_per_file
+  - file_name
+  - force_unwrapping
+  - implicitly_unwrapped_optional
+  - weak_delegate
+  - unowned_variable_capture
+  - empty_count
+  - empty_string
+  - first_where
+  - last_where
+  - contains_over_filter_count
+  - contains_over_first_not_nil
+  - sorted_first_last
+  - reduce_into
+  - superfluous_else
+  - implicit_return
+  - private_over_fileprivate
+  - sorted_imports
+  - modifier_order
+  - closure_spacing
+  - toggle_bool
+  - discouraged_optional_boolean
+  - overridden_super_call
+  - identical_operands
+  - redundant_nil_coalescing
+  - fatal_error_message
+  - prefer_self_in_static_references
+  - prefer_self_type_over_type_of_self
+  - prefer_zero_over_explicit_init
+  - closure_body_length
+  - closure_end_indentation
+  - vertical_whitespace_closing_braces
+  - collection_alignment
+  - multiline_arguments
+  - multiline_arguments_brackets
+  - multiline_parameters
+  - multiline_parameters_brackets
+  - multiline_literal_brackets
+  - operator_usage_whitespace
+
+analyzer_rules:
+  - unused_import
+  - unused_declaration
+
+line_length:
+  warning: 120
+  error: 200
+  ignores_urls: true
+  ignores_comments: true
+
+function_body_length:
+  warning: 20
+  error: 100
+
+file_length:
+  warning: 400
+  error: 600
+  ignore_comment_only_lines: true
+
+type_body_length:
+  warning: 250
+  error: 350
+
+cyclomatic_complexity:
+  warning: 10
+  error: 20
+  ignores_case_statements: true
+
+nesting:
+  type_level:
+    warning: 2
+    error: 3
+
+identifier_name:
+  min_length:
+    warning: 2
+    error: 1
+  max_length:
+    warning: 50
+    error: 60
+  excluded:
+    - id
+    - x
+    - y
+    - z
+    - i
+    - j
+    - dt
+    - hp
+    - to
+    - at
+
+type_name:
+  min_length: 3
+  max_length:
+    warning: 50
+    error: 60
+
+closure_body_length:
+  warning: 30
+  error: 50
+
+function_parameter_count:
+  warning: 5
+  error: 8
+
+large_tuple:
+  warning: 3
+  error: 4
+
+vertical_whitespace:
+  max_empty_lines: 1
+
+trailing_comma:
+  mandatory_comma: true
+
+custom_rules:
+  no_print:
+    name: "No print"
+    regex: '\bprint\s*\('
+    match_kinds:
+      - identifier
+    message: "Use os.Logger instead of print"
+    severity: warning
+  make_sut_returns_tested_object:
+    name: "makeSUT returns only the tested object"
+    regex: '(\bfunc\s+make\w*SUT\b[^{]*->\s*\(|\bstruct\s+SUT\b)'
+    included: 'Tests/'
+    message: "makeSUT returns only the object under test; the test creates fakes itself and passes them in"
+    severity: error
+  no_sleep_in_tests:
+    name: "No sleep in tests"
+    regex: '\b(sleep|usleep|Task\.sleep|Thread\.sleep)\b'
+    included: 'Tests/'
+    message: "Tests must take <= 0.04 s: inject a clock instead of sleeping"
+    severity: error
+  no_process_in_core:
+    name: "No system access in core"
+    regex: '\b(Process\(|IOHID\w+|NSWorkspace|CGEvent\w*|UserDefaults\.standard)\b'
+    included: 'Sources/SebLolUtilsCore/'
+    message: "Core is pure logic: system access goes through a protocol implemented in the System module"
+    severity: error
