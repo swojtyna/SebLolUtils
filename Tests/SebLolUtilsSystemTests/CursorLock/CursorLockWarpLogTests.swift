@@ -48,4 +48,41 @@ struct CursorLockWarpLogTests {
         #expect(rows.first.map(String.init) == CursorLockWarpLog.header)
         try? FileManager.default.removeItem(at: directory)
     }
+
+    @Test("The file is readable by the user only")
+    func ownerOnly() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let file = directory.appendingPathComponent("cursor-lock.csv")
+        let sut = CursorLockWarpLog(fileURL: file)
+
+        sut.record(from: ScreenPoint(x: 1, y: 2), to: ScreenPoint(x: 1, y: 2))
+        sut.flush()
+
+        let mode = try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int
+        #expect(mode == 0o600)
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    @Test("Past the size cap the file moves to .1 (replacing the older one) and a new file starts")
+    func rotates() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let file = directory.appendingPathComponent("cursor-lock.csv")
+        let sut = CursorLockWarpLog(fileURL: file, maxFileBytes: 100)
+        let point = ScreenPoint(x: 1, y: 2)
+
+        for _ in 0..<3 {
+            for _ in 0..<4 {
+                sut.record(from: point, to: point)
+            }
+            sut.flush()
+        }
+
+        let current = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
+        let older = directory.appendingPathComponent("cursor-lock.1.csv")
+        let olderRows = try String(contentsOf: older, encoding: .utf8).split(separator: "\n")
+        #expect(current.count == 5)
+        #expect(current.first.map(String.init) == CursorLockWarpLog.header)
+        #expect(olderRows.count == 5)
+        try? FileManager.default.removeItem(at: directory)
+    }
 }

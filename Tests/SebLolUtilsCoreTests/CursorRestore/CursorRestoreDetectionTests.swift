@@ -110,7 +110,7 @@ struct CursorRestoreDetectionTests {
 
         #expect(sut.diagnostics() == [
             "Cursor Restore: enabled=true status=watching flips=0 presses=0 restored=0 failures=0",
-            "Cursor Restore: postFailures=0 heldButtonWaits=0 cooldownWaits=0",
+            "Cursor Restore: postFailures=0 heldButtonWaits=0 cooldownWaits=0 outsidePolls=0 focusWaits=0",
         ])
     }
 }

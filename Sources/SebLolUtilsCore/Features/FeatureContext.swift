@@ -37,4 +37,10 @@ public struct FeatureContext: Equatable, Sendable {
         isEnabled && hasPermissions && league.match.isActive(under: policy) && !isSleeping && isSessionActive
             && !isTerminating
     }
+
+    /// For features that act on the game's window or input: desired AND the match is frontmost, whatever the
+    /// activation policy (ADR-015, ADR-020, ADR-022).
+    public var isDesiredWhileFrontmost: Bool {
+        isDesired && league.match == .frontmost
+    }
 }

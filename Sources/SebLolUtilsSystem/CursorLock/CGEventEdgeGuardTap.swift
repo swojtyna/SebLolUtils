@@ -76,9 +76,9 @@ public final class CGEventEdgeGuardTap: EdgeGuardTap {
     }
 }
 
-// MARK: - Private
+// MARK: - Internal
 
-private extension CGEventEdgeGuardTap {
+extension CGEventEdgeGuardTap {
 
     /// Moves and the three drags (side-button drags too, e.g. push-to-talk); left-up ends a deferred engage.
     static var mask: CGEventMask {
@@ -87,6 +87,11 @@ private extension CGEventEdgeGuardTap {
         ]
         return types.reduce(into: CGEventMask(0)) { $0 |= CGEventMask(1) << CGEventMask($1.rawValue) }
     }
+}
+
+// MARK: - Private
+
+private extension CGEventEdgeGuardTap {
 
     func makeContext() -> EdgeGuardTapContext {
         EdgeGuardTapContext(warpLog: warpLog) { [weak self] event in

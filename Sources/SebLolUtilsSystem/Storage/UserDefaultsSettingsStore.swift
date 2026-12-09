@@ -47,6 +47,14 @@ public final class UserDefaultsSettingsStore: SettingsStore {
     public func setEnabled(_ enabled: Bool, for feature: FeatureID) {
         defaults.set(enabled, forKey: Self.enabledKey(for: feature))
     }
+
+    public func hasConfirmed(_ feature: FeatureID) -> Bool {
+        defaults.bool(forKey: Self.confirmedKey(for: feature))
+    }
+
+    public func setConfirmed(_ feature: FeatureID) {
+        defaults.set(true, forKey: Self.confirmedKey(for: feature))
+    }
 }
 
 // MARK: - Private
@@ -60,5 +68,9 @@ private extension UserDefaultsSettingsStore {
 
     static func enabledKey(for feature: FeatureID) -> String {
         "feature.\(feature.rawValue).enabled"
+    }
+
+    static func confirmedKey(for feature: FeatureID) -> String {
+        "feature.\(feature.rawValue).confirmed"
     }
 }

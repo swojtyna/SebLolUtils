@@ -7,4 +7,7 @@ public protocol SettingsStore: AnyObject {
 
     func isEnabled(_ feature: FeatureID) -> Bool
     func setEnabled(_ enabled: Bool, for feature: FeatureID)
+    /// The user accepted the feature's `EnableConfirmation` once.
+    func hasConfirmed(_ feature: FeatureID) -> Bool
+    func setConfirmed(_ feature: FeatureID)
 }

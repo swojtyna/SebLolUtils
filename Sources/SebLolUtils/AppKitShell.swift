@@ -1,7 +1,7 @@
 import AppKit
 import SebLolUtilsCore
 
-/// `AppShell` over AppKit: general pasteboard, the standard About panel, `NSApplication.terminate`.
+/// `AppShell` over AppKit: general pasteboard, the standard About panel, `NSAlert`, `NSApplication.terminate`.
 final class AppKitShell: AppShell {
 
     // MARK: - AppShell
@@ -15,6 +15,18 @@ final class AppKitShell: AppShell {
     func showAboutPanel() {
         NSApplication.shared.activate()
         NSApplication.shared.orderFrontStandardAboutPanel(options: [.credits: Self.credits])
+    }
+
+    /// Activates first, like the About panel, so the alert is not hidden behind the frontmost app.
+    func confirm(_ confirmation: EnableConfirmation) -> Bool {
+        NSApplication.shared.activate()
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = confirmation.title
+        alert.informativeText = confirmation.message
+        alert.addButton(withTitle: confirmation.confirmTitle)
+        alert.addButton(withTitle: confirmation.cancelTitle)
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     func terminate() {

@@ -52,4 +52,14 @@ struct FeatureContextTests {
     func desiredTable(row: Row) {
         #expect(row.context.isDesired == row.expected)
     }
+
+    @Test("Frontmost-only features: a background match is never enough, whatever the policy",
+          arguments: ActivationPolicy.allCases)
+    func desiredWhileFrontmost(policy: ActivationPolicy) {
+        let background = LeagueState(match: .background, isClientOpen: true)
+        let frontmost = LeagueState(match: .frontmost, isClientOpen: true)
+
+        #expect(!FeatureContext(league: background, policy: policy, isEnabled: true).isDesiredWhileFrontmost)
+        #expect(FeatureContext(league: frontmost, policy: policy, isEnabled: true).isDesiredWhileFrontmost)
+    }
 }

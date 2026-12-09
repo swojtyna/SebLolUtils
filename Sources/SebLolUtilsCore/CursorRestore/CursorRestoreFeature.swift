@@ -9,6 +9,8 @@ import Foundation
 public final class CursorRestoreFeature: Feature {
 
     nonisolated public static let pollInterval: TimeInterval = 0.25
+    /// How long a window list read serves the poll. A press always reads it again first.
+    nonisolated public static let windowRefreshInterval: TimeInterval = 1
 
     // MARK: - Properties
 
@@ -18,6 +20,7 @@ public final class CursorRestoreFeature: Feature {
     private let env: CursorRestoreEnvironment
     private var context = FeatureContext()
     private var tracker = CursorRestoreTracker()
+    private var snapshot: GameWindowSnapshot?
 
     // MARK: - Lifecycle
 
@@ -68,7 +71,8 @@ public final class CursorRestoreFeature: Feature {
             "Cursor Restore: enabled=\(context.isEnabled) status=\(status) flips=\(counts.flips) "
                 + "presses=\(counts.presses) restored=\(counts.restored) failures=\(counts.failures)",
             "Cursor Restore: postFailures=\(counts.postFailures) heldButtonWaits=\(counts.heldButtonWaits) "
-                + "cooldownWaits=\(counts.cooldownWaits)",
+                + "cooldownWaits=\(counts.cooldownWaits) outsidePolls=\(counts.outsidePolls) "
+                + "focusWaits=\(counts.focusWaits)",
         ]
     }
 
@@ -90,7 +94,7 @@ private extension CursorRestoreFeature {
 
     /// Only the frontmost match counts, whatever the activation policy: a key must never go to another app.
     var shouldWatch: Bool {
-        context.isDesired && context.league.match == .frontmost && !tracker.hasGivenUp
+        context.isDesiredWhileFrontmost && !tracker.hasGivenUp
     }
 
     func startWatching() {
@@ -106,6 +110,7 @@ private extension CursorRestoreFeature {
         }
         env.timer.stop()
         tracker.resetObservation()
+        snapshot = nil
     }
 
     func tick() {
@@ -113,14 +118,66 @@ private extension CursorRestoreFeature {
             return
         }
         let now = env.clock.now
+        guard isPointerOverGame(in: cachedSnapshot(at: now)) else {
+            tracker.observeOutside()
+            return
+        }
         let isArrow = ArrowMatcher.isArrow(shape, arrow: env.probe.arrowShape)
         if tracker.observe(isArrow: isArrow, at: now, isButtonDown: env.buttons.isAnyButtonDown) {
-            press(at: now)
+            pressIfSafe(at: now)
         }
         if tracker.hasGivenUp {
             env.logger.log(.error, "Cursor Restore: pressing A did not bring the League cursor back, stopped")
             stopWatching()
             onChange?()
+        }
+    }
+
+    func cachedSnapshot(at now: Date) -> GameWindowSnapshot {
+        if let snapshot, now >= snapshot.takenAt, now.timeIntervalSince(snapshot.takenAt) < Self.windowRefreshInterval {
+            return snapshot
+        }
+        return freshSnapshot(at: now)
+    }
+
+    func freshSnapshot(at now: Date) -> GameWindowSnapshot {
+        let fresh = GameWindowSnapshot(
+            gamePID: env.windows.gamePID(),
+            windows: env.windows.windows(),
+            displays: env.windows.displays(),
+            takenAt: now,
+        )
+        snapshot = fresh
+        return fresh
+    }
+
+    func isPointerOverGame(in snapshot: GameWindowSnapshot) -> Bool {
+        guard let point = env.focus.pointerLocation() else {
+            return false
+        }
+        return PointerPlacement.isOverGame(
+            point,
+            windows: snapshot.windows,
+            gamePID: snapshot.gamePID,
+            displays: snapshot.displays,
+        )
+    }
+
+    /// Right before posting, read live (R2 S-M1, P5): the game is the frontmost app and its window is the topmost one
+    /// under the pointer, so an overlay or an app switch the workspace has not reported yet never gets the key.
+    func isSafeToPress(at now: Date) -> Bool {
+        let fresh = freshSnapshot(at: now)
+        guard let gamePID = fresh.gamePID, env.focus.frontmostPID() == gamePID else {
+            return false
+        }
+        return isPointerOverGame(in: fresh)
+    }
+
+    func pressIfSafe(at now: Date) {
+        if isSafeToPress(at: now) {
+            press(at: now)
+        } else {
+            tracker.recordFocusWait()
         }
     }
 

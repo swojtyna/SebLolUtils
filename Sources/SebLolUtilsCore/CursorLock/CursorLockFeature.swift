@@ -124,7 +124,7 @@ private extension CursorLockFeature {
     }
 
     func update() {
-        guard context.isDesired else {
+        guard context.isDesiredWhileFrontmost else {
             release()
             status = idleStatus
             return

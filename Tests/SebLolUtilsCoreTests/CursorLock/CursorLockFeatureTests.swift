@@ -37,6 +37,21 @@ struct CursorLockFeatureTests {
         #expect(sut.status == .waitingForGame)
     }
 
+    @Test("Hidden whileRunning policy: a match in the background still runs no tap and no clamp")
+    func backgroundUnderWhileRunning() {
+        let ports = CursorLockPorts()
+        let sut = makeSUT(ports)
+        var background = match
+        background.policy = .whileRunning
+        background.league = LeagueState(match: .background, isClientOpen: true)
+
+        sut.launch(background)
+
+        #expect(!ports.tap.isRunning)
+        #expect(ports.tap.clamps.isEmpty)
+        #expect(sut.status == .waitingForGame)
+    }
+
     @Test("Off: nothing runs during a match")
     func offDoesNothing() {
         let ports = CursorLockPorts()

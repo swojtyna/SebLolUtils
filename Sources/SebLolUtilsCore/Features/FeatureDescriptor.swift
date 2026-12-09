@@ -9,11 +9,20 @@ public struct FeatureDescriptor: Equatable, Sendable {
     public let offSubtitle: String?
     /// Granted by the user in System Settings; the host keeps the feature released until all are granted.
     public let permissions: Set<Permission>
+    /// Asked once, before the feature is first turned on; nil = turns on at once.
+    public let enableConfirmation: EnableConfirmation?
 
-    public init(id: FeatureID, title: String, offSubtitle: String? = nil, permissions: Set<Permission> = []) {
+    public init(
+        id: FeatureID,
+        title: String,
+        offSubtitle: String? = nil,
+        permissions: Set<Permission> = [],
+        enableConfirmation: EnableConfirmation? = nil,
+    ) {
         self.id = id
         self.title = title
         self.offSubtitle = offSubtitle
         self.permissions = permissions
+        self.enableConfirmation = enableConfirmation
     }
 }

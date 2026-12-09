@@ -40,7 +40,7 @@ public final class AppController {
     public func perform(_ action: MenuAction) {
         switch action {
         case .toggle(let id):
-            env.features.toggle(id)
+            toggle(id)
         case let .feature(id, command):
             env.features.perform(command, on: id)
         case .grantPermission(let permission):
@@ -100,6 +100,27 @@ public final class AppController {
 // MARK: - Private
 
 private extension AppController {
+
+    func toggle(_ id: FeatureID) {
+        if isConfirmed(turningOn: id) {
+            env.features.toggle(id)
+        }
+    }
+
+    /// Turning a feature on asks its `EnableConfirmation` first, once; turning off never asks.
+    func isConfirmed(turningOn id: FeatureID) -> Bool {
+        guard !env.settings.isEnabled(id), !env.settings.hasConfirmed(id),
+              let confirmation = env.features.rows.first(where: { $0.descriptor.id == id })?.descriptor
+              .enableConfirmation
+        else {
+            return true
+        }
+        guard env.shell.confirm(confirmation) else {
+            return false
+        }
+        env.settings.setConfirmed(id)
+        return true
+    }
 
     func toggleLaunchAtLogin() {
         let command = LoginItemCommand.toggle(status: env.loginItem.status)
