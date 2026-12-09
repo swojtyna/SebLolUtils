@@ -1,11 +1,14 @@
 import AppKit
+import ApplicationServices
 import CoreGraphics
 import SebLolUtilsCore
 
-/// `PermissionService` over the public TCC APIs: `CGPreflightPostEventAccess` / `CGRequestPostEventAccess` for
-/// Accessibility (the only feature needing it, Cursor Restore, posts a key press; macOS lists that grant under
-/// Accessibility, so status and the post call can never disagree) and `CGPreflightListenEventAccess` /
-/// `CGRequestListenEventAccess` for Input Monitoring. Status reads never prompt.
+/// `PermissionService` over the public TCC APIs. Accessibility (Cursor Restore posts a key press; macOS lists that
+/// grant under Accessibility): `AXIsProcessTrusted`, which follows System Settings live, combined with
+/// `CGPreflightPostEventAccess`, the check the key poster uses, which may keep its launch-time answer; trusted but not
+/// yet postable reads `.needsRelaunch` (`PermissionStatus(isProcessTrusted:canPostEvents:)`), so the menu offers a
+/// relaunch instead of a stale "Allow" row. Requested with `CGRequestPostEventAccess`. Input Monitoring:
+/// `CGPreflightListenEventAccess` / `CGRequestListenEventAccess`. Status reads never prompt.
 /// Grants are bound to the code signature: an ad-hoc signed update loses them, and the menu shows the warning again.
 public final class TCCPermissionService: PermissionService {
 
@@ -33,13 +36,12 @@ public final class TCCPermissionService: PermissionService {
     // MARK: - PermissionService
 
     public func status(_ permission: Permission) -> PermissionStatus {
-        let isGranted = switch permission {
+        switch permission {
         case .accessibility:
-            CGPreflightPostEventAccess()
+            PermissionStatus(isProcessTrusted: AXIsProcessTrusted(), canPostEvents: CGPreflightPostEventAccess())
         case .inputMonitoring:
-            CGPreflightListenEventAccess()
+            CGPreflightListenEventAccess() ? .granted : .denied
         }
-        return isGranted ? .granted : .denied
     }
 
     public func request(_ permission: Permission) {

@@ -60,9 +60,8 @@ public final class AppController {
             env.shell.copyToPasteboard(diagnosticReport().text)
         case .about:
             env.shell.showAboutPanel()
-        case .quit:
-            shutdown()
-            env.shell.terminate()
+        case .quit, .relaunch:
+            quit(relaunching: action == .relaunch)
         }
         refresh()
     }
@@ -107,6 +106,16 @@ public final class AppController {
 // MARK: - Private
 
 private extension AppController {
+
+    /// Everything is restored before the process ends.
+    func quit(relaunching: Bool) {
+        shutdown()
+        if relaunching {
+            env.shell.relaunch()
+        } else {
+            env.shell.terminate()
+        }
+    }
 
     func toggle(_ id: FeatureID) {
         if isConfirmed(turningOn: id) {

@@ -58,6 +58,7 @@ public final class FeatureHost {
                 isEnabled: context.isEnabled,
                 presentation: feature.presentation(for: context),
                 missingPermissions: missingPermissions(of: feature),
+                relaunchPermissions: missingPermissions(of: feature).filter(permissions.needsRelaunch.contains),
             )
         }
     }

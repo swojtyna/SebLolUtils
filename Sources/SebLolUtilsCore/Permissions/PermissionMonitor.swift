@@ -14,6 +14,9 @@ public final class PermissionMonitor {
     /// Called when a poll tick found a change. Explicit `refresh()` calls report through their return value.
     public var onChange: (() -> Void)?
     public private(set) var granted: Set<Permission> = []
+    /// Granted in System Settings but usable only after a relaunch (`PermissionStatus.needsRelaunch`). Not in
+    /// `granted`, so the features stay released; polling goes on in case macOS applies it after all.
+    public private(set) var needsRelaunch: Set<Permission> = []
 
     private let service: any PermissionService
     private let timer: any RepeatingTimer
@@ -40,11 +43,14 @@ public final class PermissionMonitor {
     /// Re-reads every tracked permission. Returns true when something changed.
     @discardableResult
     public func refresh() -> Bool {
-        let now = tracked.filter { service.status($0) == .granted }
-        guard now != granted else {
+        let statuses = Dictionary(uniqueKeysWithValues: tracked.map { ($0, service.status($0)) })
+        let nowGranted = Set(statuses.filter { $0.value == .granted }.keys)
+        let nowNeedsRelaunch = Set(statuses.filter { $0.value == .needsRelaunch }.keys)
+        guard nowGranted != granted || nowNeedsRelaunch != needsRelaunch else {
             return false
         }
-        granted = now
+        granted = nowGranted
+        needsRelaunch = nowNeedsRelaunch
         updateTimer()
         return true
     }

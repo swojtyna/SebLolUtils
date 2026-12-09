@@ -123,6 +123,24 @@ struct AppControllerTests {
         #expect(fakes.recorded.isEmpty)
     }
 
+    @Test("Relaunch restores the mouse before the process ends")
+    func relaunchRestoresFirst() {
+        let fakes = RawMouseFakes(game: .frontmost)
+        let settings = FakeSettingsStore()
+        settings.setEnabled(true, for: .rawMouse)
+        let shell = SpyAppShell()
+        let sut = makeSUT(fakes, settings: settings, shell: shell)
+        sut.launch()
+        var valueAtRelaunch: Int32??
+        shell.onTerminate = { valueAtRelaunch = fakes.devices.values[m1.id] }
+
+        sut.perform(.relaunch)
+
+        #expect(valueAtRelaunch == .some(RawMouseFakes.systemValue))
+        #expect(shell.relaunched == 1)
+        #expect(shell.terminated == 0)
+    }
+
     @Test("Shutting down twice writes once")
     func shutdownOnce() {
         let fakes = RawMouseFakes(game: .frontmost)
