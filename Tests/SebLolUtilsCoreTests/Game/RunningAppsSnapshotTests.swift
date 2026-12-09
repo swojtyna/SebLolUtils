@@ -28,7 +28,11 @@ struct RunningAppsSnapshotTests {
             running: [game, safari],
             frontmost: safari,
             change: .other,
-            expected: RunningAppsSnapshot(runningBundleIDs: [gameID, safariID], frontmostBundleID: safariID),
+            expected: RunningAppsSnapshot(
+                runningBundleIDs: [gameID, safariID],
+                frontmostBundleID: safariID,
+                frontmostPID: 20,
+            ),
         ),
         Row(
             name: "terminated pid still listed and still frontmost is excluded",
@@ -42,14 +46,18 @@ struct RunningAppsSnapshotTests {
             running: [game, safari],
             frontmost: safari,
             change: .activated(game),
-            expected: RunningAppsSnapshot(runningBundleIDs: [gameID, safariID], frontmostBundleID: gameID),
+            expected: RunningAppsSnapshot(
+                runningBundleIDs: [gameID, safariID],
+                frontmostBundleID: gameID,
+                frontmostPID: 10,
+            ),
         ),
         Row(
             name: "activation without an app falls back to frontmost",
             running: [safari],
             frontmost: safari,
             change: .activated(nil),
-            expected: RunningAppsSnapshot(runningBundleIDs: [safariID], frontmostBundleID: safariID),
+            expected: RunningAppsSnapshot(runningBundleIDs: [safariID], frontmostBundleID: safariID, frontmostPID: 20),
         ),
         Row(
             name: "isTerminated apps are dropped from the list and from frontmost",

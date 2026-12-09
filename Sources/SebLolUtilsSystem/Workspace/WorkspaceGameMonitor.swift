@@ -1,23 +1,32 @@
 import AppKit
 import SebLolUtilsCore
 
-/// `GameMonitor` for League from `NSWorkspace` launch/terminate/activate notifications: a thin event pump. Every event
-/// (and wake) maps the process list to `RunningApp`s; the decisions live in Core (`RunningAppsSnapshot`,
-/// `LeagueState`). Only public process metadata is read.
+/// `GameMonitor` for League: a thin event pump. `NSWorkspace` launch/terminate/activate notifications (and wake)
+/// trigger an update of the Core `LeagueStateTracker`, which also polls about once a second while GameClient runs
+/// (a minimized fullscreen match posts no notification). Decisions live in Core (`RunningAppsSnapshot`,
+/// `GameWindowVisibility`, `LeagueState`). Only public process metadata and the window list are read.
 public final class WorkspaceGameMonitor: NSObject, GameMonitor {
 
     // MARK: - Properties
 
-    public var onChange: ((LeagueState) -> Void)?
-    public private(set) var state = LeagueState(match: .notRunning, isClientOpen: false)
+    public var onChange: ((LeagueState) -> Void)? {
+        get { tracker.onChange }
+        set { tracker.onChange = newValue }
+    }
+
+    public var state: LeagueState {
+        tracker.state
+    }
+
     private let workspace: NSWorkspace
+    private let tracker: LeagueStateTracker
 
     // MARK: - Lifecycle
 
-    public init(workspace: NSWorkspace = .shared) {
+    public init(workspace: NSWorkspace = .shared, timer: any RepeatingTimer = DispatchRepeatingTimer()) {
         self.workspace = workspace
+        tracker = LeagueStateTracker(source: WorkspaceLeagueProcessSource(workspace: workspace), timer: timer)
         super.init()
-        state = LeagueState(snapshot: makeSnapshot(.other))
         observe()
     }
 }
@@ -33,6 +42,9 @@ private extension WorkspaceGameMonitor {
             NSWorkspace.didTerminateApplicationNotification,
             NSWorkspace.didActivateApplicationNotification,
             NSWorkspace.didDeactivateApplicationNotification,
+            NSWorkspace.didHideApplicationNotification,
+            NSWorkspace.didUnhideApplicationNotification,
+            NSWorkspace.activeSpaceDidChangeNotification,
             NSWorkspace.didWakeNotification,
         ]
         for name in names {
@@ -41,22 +53,8 @@ private extension WorkspaceGameMonitor {
     }
 
     @objc func workspaceChanged(_ notification: Notification) {
-        let app = (notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication).map(runningApp)
-        let newState = LeagueState(snapshot: makeSnapshot(workspaceChange(for: notification.name, app: app)))
-        guard newState != state else { return }
-        state = newState
-        onChange?(newState)
-    }
-
-    func makeSnapshot(_ change: WorkspaceChange) -> RunningAppsSnapshot {
-        RunningAppsSnapshot(
-            running: workspace.runningApplications.map(runningApp),
-            frontmost: workspace.frontmostApplication.map(runningApp),
-            change: change,
-        )
-    }
-
-    func runningApp(_ app: NSRunningApplication) -> RunningApp {
-        RunningApp(pid: app.processIdentifier, bundleID: app.bundleIdentifier, isTerminated: app.isTerminated)
+        let app = (notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)
+            .map(WorkspaceLeagueProcessSource.runningApp)
+        tracker.update(workspaceChange(for: notification.name, app: app))
     }
 }
