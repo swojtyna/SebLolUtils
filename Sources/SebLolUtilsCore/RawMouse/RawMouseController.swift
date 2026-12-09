@@ -391,7 +391,7 @@ private extension RawMouseController {
         let conflict = conflicts.firstConflicted(in: held).map { entry in
             (
                 deviceName: deviceNames[entry.deviceID] ?? "the mouse",
-                suspectedApps: KnownBundleIDs.suspectedPointerTools(running: env.system.runningBundleIDs()),
+                suspectedApps: ThirdPartyTools.suspectedPointerTools(runningBundleIDs: env.system.runningBundleIDs()),
             )
         }
         return RawMouseStatus(

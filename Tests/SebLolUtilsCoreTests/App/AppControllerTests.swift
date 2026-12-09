@@ -219,6 +219,7 @@ private extension AppControllerTests {
         settings: FakeSettingsStore = FakeSettingsStore(),
         loginItem: FakeLoginItemService = FakeLoginItemService(),
         shell: SpyAppShell = SpyAppShell(),
+        processes: FakeProcessSnapshotSource = FakeProcessSnapshotSource(),
     ) -> AppController {
         let controller = RawMouseController(environment: fakes.environment)
         let rawMouse = RawMouseFeature(controller: controller, devices: fakes.devices)
@@ -235,6 +236,7 @@ private extension AppControllerTests {
             loginItem: loginItem,
             shell: shell,
             info: info,
+            processes: processes,
         ))
     }
 }

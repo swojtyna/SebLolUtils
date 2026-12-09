@@ -92,6 +92,7 @@ public final class AppController {
             state: makeState(),
             policy: env.features.policy,
             featureLines: env.features.diagnostics(),
+            runningTools: ThirdPartyTools.running(in: env.processes.snapshot()),
         )
     }
 }
