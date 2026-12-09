@@ -43,6 +43,8 @@ public final class AppController {
             env.features.toggle(id)
         case let .feature(id, command):
             env.features.perform(command, on: id)
+        case .grantPermission(let permission):
+            env.features.openSettings(for: permission)
         case .toggleLaunchAtLogin:
             toggleLaunchAtLogin()
         case .openLoginItemsSettings:
@@ -65,6 +67,13 @@ public final class AppController {
         }
         isShutDown = true
         env.features.shutdown()
+    }
+
+    /// A menu of this app opens: re-read what System Settings can change without telling anyone (permissions,
+    /// login item status).
+    public func menuWillOpen() {
+        env.features.refreshPermissions()
+        refresh()
     }
 
     /// Re-reads values nobody publishes (login item status can change in System Settings).

@@ -1,6 +1,6 @@
 /// The whole menu as data, a pure function of `AppState` (menu-ux.md §3, §4). The view layer only renders it.
-/// Order: status line, one-time notices, warnings (worded as the fix), one toggle per feature, footer. Generic over
-/// `state.features`: no feature names in here.
+/// Order: status line, one-time notices, warnings (worded as the fix: permissions, feature failures, login item), one
+/// toggle per feature, footer. Generic over `state.features`: no feature names in here.
 public struct MenuModel: Equatable, Sendable {
 
     public let items: [MenuItemModel]
@@ -37,7 +37,8 @@ private extension MenuModel {
         let presentations = state.features.map(\.presentation)
         let notices = presentations.compactMap(\.notice).map { MenuItemModel(.info(title: $0)) }
         var items = [statusLine(state)] + notices + [separator]
-        let warnings = presentations.flatMap(\.warnings) + loginItemWarnings(state)
+        let warnings = permissionWarnings(state.features) + presentations.flatMap(\.warnings)
+            + loginItemWarnings(state)
         if !warnings.isEmpty {
             items += warnings + [separator]
         }
@@ -48,7 +49,8 @@ private extension MenuModel {
     /// Badge if anything needs attention, else filled while any feature changes the system (menu-ux.md §4).
     static func makeIcon(for state: AppState) -> IconState {
         let activities = state.features.map(\.presentation.activity)
-        if activities.contains(.attention) || state.loginItemFailed {
+        let waiting = state.features.contains(where: \.isWaitingForPermission)
+        if activities.contains(.attention) || waiting || state.loginItemFailed {
             return .error
         }
         return activities.contains(.active) ? .holding : .idle
@@ -64,6 +66,28 @@ private extension MenuModel {
             return MenuItemModel(.statusLine(title: Text.lobby, showsGameIcon: true))
         }
         return MenuItemModel(.statusLine(title: Text.noGame, showsGameIcon: false))
+    }
+
+    /// One row per missing permission, naming every enabled feature that waits for it.
+    static func permissionWarnings(_ rows: [FeatureRowState]) -> [MenuItemModel] {
+        Permission.allCases.compactMap { permission in
+            let titles = rows
+                .filter { $0.isEnabled && $0.missingPermissions.contains(permission) }
+                .map(\.descriptor.title)
+            guard !titles.isEmpty else {
+                return nil
+            }
+            let title = "⚠︎ Allow \(permission.title) for \(list(titles))…"
+            return MenuItemModel(.warning(title: title, action: .grantPermission(permission)))
+        }
+    }
+
+    /// "A", "A and B", "A, B and C".
+    static func list(_ names: [String]) -> String {
+        guard let last = names.last, names.count > 1 else {
+            return names.first ?? ""
+        }
+        return names.dropLast().joined(separator: ", ") + " and " + last
     }
 
     static func loginItemWarnings(_ state: AppState) -> [MenuItemModel] {
@@ -105,8 +129,12 @@ private extension MenuModel {
         ]
     }
 
-    /// The feature's own subtitle; without one, the explainer while off with no game.
+    /// Waiting for a permission beats the feature's own subtitle; without one, the explainer while off with no game.
     static func featureSubtitle(_ row: FeatureRowState, league: LeagueState) -> String? {
+        if row.isWaitingForPermission {
+            let noun = row.missingPermissions.count > 1 ? "permissions" : "permission"
+            return "Waiting for \(list(row.missingPermissions.map(\.title))) \(noun)"
+        }
         if let subtitle = row.presentation.subtitle {
             return subtitle
         }

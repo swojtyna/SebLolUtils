@@ -172,7 +172,8 @@ private extension FeatureHostTests {
         game: FakeGameMonitor = FakeGameMonitor(),
         system: FakeSystemEvents = FakeSystemEvents(),
         settings: FakeSettingsStore = FakeSettingsStore(),
+        permissions: PermissionMonitor = PermissionMonitor(service: FakePermissionService(), timer: FakeTimer()),
     ) -> FeatureHost {
-        FeatureHost(features: features, game: game, system: system, settings: settings)
+        FeatureHost(features: features, game: game, system: system, settings: settings, permissions: permissions)
     }
 }

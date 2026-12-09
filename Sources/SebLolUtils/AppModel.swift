@@ -63,6 +63,7 @@ private extension AppModel {
             game: shared.game,
             system: shared.systemEvents.child(),
             settings: settings,
+            permissions: PermissionMonitor(service: TCCPermissionService(), timer: DispatchRepeatingTimer()),
         )
         return AppController(environment: AppEnvironment(
             features: host,
@@ -113,15 +114,15 @@ private extension AppModel {
         }
     }
 
-    /// The login item status can change in System Settings without any notification: re-read it whenever a menu
-    /// of this app opens (the only menus a menu bar app has are its own).
+    /// Permissions and the login item status can change in System Settings without any notification: re-read them
+    /// whenever a menu of this app opens (the only menus a menu bar app has are its own).
     func observeMenuTracking() {
         menuTrackingObserver = NotificationCenter.default.addObserver(
             forName: NSMenu.didBeginTrackingNotification,
             object: nil,
             queue: .main,
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.controller.refresh() }
+            MainActor.assumeIsolated { self?.controller.menuWillOpen() }
         }
     }
 }

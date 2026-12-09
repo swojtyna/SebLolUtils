@@ -4,6 +4,8 @@ public enum MenuAction: Equatable, Sendable {
     /// Flip the feature's toggle (the user's wish).
     case toggle(FeatureID)
     case feature(FeatureID, FeatureCommand)
+    /// Open System Settings at the permission an enabled feature waits for.
+    case grantPermission(Permission)
     case toggleLaunchAtLogin
     case openLoginItemsSettings
     case copyDiagnostics

@@ -222,7 +222,13 @@ private extension AppControllerTests {
     ) -> AppController {
         let controller = RawMouseController(environment: fakes.environment)
         let rawMouse = RawMouseFeature(controller: controller, devices: fakes.devices)
-        let host = FeatureHost(features: [rawMouse], game: fakes.game, system: FakeSystemEvents(), settings: settings)
+        let host = FeatureHost(
+            features: [rawMouse],
+            game: fakes.game,
+            system: FakeSystemEvents(),
+            settings: settings,
+            permissions: PermissionMonitor(service: FakePermissionService(), timer: FakeTimer()),
+        )
         return AppController(environment: AppEnvironment(
             features: host,
             settings: settings,

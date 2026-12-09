@@ -1,6 +1,8 @@
 /// Drives every registered `Feature`: builds each one's `FeatureContext` from the game, system events and settings,
 /// runs launch recovery for all before anything else, reconciles all on every change, and shuts all down on quit.
 /// The only subscriber of the game monitor; reports through `onChange` after the features have reconciled.
+/// Permissions: a feature whose declared permissions are not all granted sees `hasPermissions == false`; turning it
+/// on asks macOS once per launch, and the monitor polls until the grant arrives.
 @MainActor
 public final class FeatureHost {
 
@@ -13,6 +15,7 @@ public final class FeatureHost {
     private let game: any GameMonitor
     private let system: any SystemEvents
     private let settings: any SettingsStore
+    private let permissions: PermissionMonitor
     private var isSleeping = false
     private var isSessionActive = true
     private var isTerminating = false
@@ -26,11 +29,13 @@ public final class FeatureHost {
         game: any GameMonitor,
         system: any SystemEvents,
         settings: any SettingsStore,
+        permissions: PermissionMonitor,
     ) {
         self.features = features
         self.game = game
         self.system = system
         self.settings = settings
+        self.permissions = permissions
     }
 
     // MARK: - Public
@@ -51,6 +56,7 @@ public final class FeatureHost {
                 descriptor: feature.descriptor,
                 isEnabled: context.isEnabled,
                 presentation: feature.presentation(for: context),
+                missingPermissions: missingPermissions(of: feature),
             )
         }
     }
@@ -61,6 +67,7 @@ public final class FeatureHost {
             return
         }
         isLaunched = true
+        permissions.track(features.reduce(into: []) { $0.formUnion($1.descriptor.permissions) })
         features.forEach { $0.launch(context(for: $0)) }
         subscribe()
         reconcileAll()
@@ -70,8 +77,24 @@ public final class FeatureHost {
         guard let feature = feature(id) else {
             return
         }
-        settings.setEnabled(!settings.isEnabled(id), for: id)
+        let enabled = !settings.isEnabled(id)
+        settings.setEnabled(enabled, for: id)
+        if enabled {
+            permissions.request(feature.descriptor.permissions)
+        }
         feature.reconcile(context(for: feature))
+        updatePermissionWait()
+    }
+
+    public func openSettings(for permission: Permission) {
+        permissions.openSettings(permission)
+    }
+
+    /// Grants can change in System Settings without any notification: the app calls this when its menu opens.
+    public func refreshPermissions() {
+        if permissions.refresh() {
+            changed()
+        }
     }
 
     public func perform(_ command: FeatureCommand, on id: FeatureID) {
@@ -84,6 +107,7 @@ public final class FeatureHost {
             return
         }
         isTerminating = true
+        permissions.wait(for: [])
         features.forEach { $0.shutdown() }
     }
 
@@ -105,15 +129,20 @@ private extension FeatureHost {
             league: game.state,
             policy: settings.activationPolicy,
             isEnabled: settings.isEnabled(feature.descriptor.id),
-            hasPermissions: true,
+            hasPermissions: missingPermissions(of: feature).isEmpty,
             isSleeping: isSleeping,
             isSessionActive: isSessionActive,
             isTerminating: isTerminating,
         )
     }
 
+    func missingPermissions(of feature: any Feature) -> [Permission] {
+        Permission.allCases.filter { feature.descriptor.permissions.contains($0) && !permissions.granted.contains($0) }
+    }
+
     func subscribe() {
         features.forEach { $0.onChange = { [weak self] in self?.onChange?() } }
+        permissions.onChange = { [weak self] in self?.changed() }
         game.onChange = { [weak self] _ in self?.changed() }
         system.onEvent = { [weak self] event in self?.handle(event) }
     }
@@ -124,6 +153,7 @@ private extension FeatureHost {
             isSleeping = true
         case .didWake:
             isSleeping = false
+            permissions.refresh()
         case .sessionResigned:
             isSessionActive = false
         case .sessionActivated:
@@ -139,5 +169,17 @@ private extension FeatureHost {
 
     func reconcileAll() {
         features.forEach { $0.reconcile(context(for: $0)) }
+        updatePermissionWait()
+    }
+
+    /// Polls only while an enabled feature waits for a permission, and never after shutdown.
+    func updatePermissionWait() {
+        guard !isTerminating else {
+            return
+        }
+        let needed: Set<Permission> = features
+            .filter { settings.isEnabled($0.descriptor.id) }
+            .reduce(into: []) { $0.formUnion($1.descriptor.permissions) }
+        permissions.wait(for: needed)
     }
 }
