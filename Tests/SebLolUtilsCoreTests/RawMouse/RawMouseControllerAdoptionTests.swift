@@ -90,6 +90,22 @@ struct RawMouseControllerAdoptionTests {
         #expect(nextMatchWrites == [.write(-1, m1.id)])
         #expect(sut.status == .active(deviceCount: 1))
     }
+
+    @Test("Restore Now survives an alt-tab: background and back to the match write nothing")
+    func restoreNowSurvivesAltTab() {
+        let fakes = RawMouseFakes()
+        let sut = makeHoldingSUT(fakes)
+        sut.restoreNow()
+
+        let writes = fakes.writes {
+            fakes.game.send(.background)
+            fakes.game.send(.frontmost)
+        }
+
+        #expect(writes.isEmpty)
+        #expect(fakes.devices.values[m1.id] == system)
+        #expect(sut.status == .waitingForGame)
+    }
 }
 
 // MARK: - Helpers

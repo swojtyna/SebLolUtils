@@ -23,7 +23,7 @@ public final class RawMouseController {
     private var isSleeping = false
     private var isSessionActive = true
     private var isTerminating = false
-    /// "Restore Now" during a match: stay released until the game stops being active.
+    /// "Restore Now" during a match: stay released until the match ends (alt-tabbing does not end it).
     private var isSuspended = false
     private var held: [HeldDevice] = []
     /// Devices that already read -1 with no record: the user's own choice, never touched this session.
@@ -146,7 +146,7 @@ private extension RawMouseController {
         guard isLaunched else {
             return
         }
-        if !isGameActive {
+        if env.game.state.match == .notRunning {
             isSuspended = false
         }
         let present = env.devices.currentDevices()
