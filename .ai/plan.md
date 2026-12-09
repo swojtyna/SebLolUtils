@@ -27,5 +27,17 @@
 | M9 | README/previews update, v0.2.0 | architect | todo |
 | M5 | Manual verification on this Mac, README with screenshots, v0.1.0 release zip | architect | done |
 
+## Backlog from prior-art review (2026-12-09, .ai/research/prior-art-*.md)
+- Cursor Lock (M7): before each warp set local events suppression interval to 0 (CGEventSource combinedSessionState)
+  so input doesn't freeze ~250 ms; include otherMouseDragged in the event mask; area = game window with last-known
+  bounds fallback (never NSScreen.main); no CGWindowList calls inside the tap callback; optional debug CSV log.
+  Ref: mxrlkn/mouselock PR #27 (measured ~8 ms leak in listen-only mode).
+- Single-instance guard (second launch activates/quits). Ref: dohooo/better-league.
+- Re-check permissions while a feature runs; stop + warn if revoked.
+- Diagnostics/conflict hints: detect LinearMouse, Karabiner, BetterTouchTool, lot, cataclysm (read-only).
+- Idea (needs spike + user OK): "Cmd acts as Alt in game" via hidutil UserKeyMapping, preserving user mappings.
+- Rejected (synthetic input, rule 2): trackpad tap→right click (lot_macOS), cursor redraw via fake key (better-league),
+  Karabiner remaps.
+
 ## Open questions for the user (collect, don't block)
 - DECIDED 2026-12-09 (user): stay unsigned/ad-hoc (no Developer ID); policy = while frontmost.
