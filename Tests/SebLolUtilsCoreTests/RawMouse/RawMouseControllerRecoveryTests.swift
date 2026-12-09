@@ -20,6 +20,24 @@ struct RawMouseControllerRecoveryTests {
         #expect(sut.recoveryNotice == .restoredAfterCrash)
     }
 
+    @Test("Restore after a crash fails: no success notice, pending warning; the notice follows a later restore")
+    func crashRestoreFails() {
+        let fakes = RawMouseFakes(mice: [m1: -1], stored: storedM1())
+        let sut = makeSUT(fakes, enabled: true)
+        fakes.devices.failWrites = [m1.id]
+
+        sut.launch()
+        let notice = sut.recoveryNotice
+        let status = sut.status
+        fakes.devices.failWrites = []
+        fakes.timer.fire()
+
+        #expect(notice == nil)
+        #expect(status == .restorePending)
+        #expect(sut.recoveryNotice == .restoredAfterCrash)
+        #expect(sut.status == .waitingForGame)
+    }
+
     @Test("11. Record from another boot is cleared without HID writes")
     func reboot() {
         let fakes = RawMouseFakes(stored: storedM1(boot: "boot-0"))

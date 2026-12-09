@@ -25,6 +25,8 @@ public final class RawMouseController {
     private var isTerminating = false
     /// "Restore Now" during a match: stay released until the match ends (alt-tabbing does not end it).
     private var isSuspended = false
+    /// Launch found a crashed session to give back: the notice waits until the restore really succeeded.
+    private var isCrashRestorePending = false
     private var held: [HeldDevice] = []
     /// Devices that already read -1 with no record: the user's own choice, never touched this session.
     private var ignored: Set<PointerDeviceID> = []
@@ -53,10 +55,8 @@ public final class RawMouseController {
         isLaunched = true
         let recovered = loadRecord()
         subscribe()
+        isCrashRestorePending = recovered && !isDesired
         reconcile()
-        if recovered, !isDesired {
-            setNotice(.restoredAfterCrash)
-        }
     }
 
     public func setEnabled(_ enabled: Bool) {
@@ -157,6 +157,7 @@ private extension RawMouseController {
             release()
         }
         updateTimer()
+        updateCrashNotice()
         updateStatus()
     }
 
@@ -350,6 +351,17 @@ private extension RawMouseController {
             return .conflict(deviceName: entry.name, suspectedApps: apps)
         }
         return .active(deviceCount: held.count)
+    }
+
+    /// "Restored after crash" only once nothing is held any more; a new match takes over the recorded entries.
+    func updateCrashNotice() {
+        guard isCrashRestorePending, isDesired || held.isEmpty else {
+            return
+        }
+        isCrashRestorePending = false
+        if !isDesired {
+            setNotice(.restoredAfterCrash)
+        }
     }
 
     func setNotice(_ notice: RecoveryNotice?) {
