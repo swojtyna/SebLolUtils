@@ -1,0 +1,78 @@
+# Architecture
+
+Inputs: `.ai/research/tech.md`, `raw-mouse.md`, `menu-ux.md`, `practices.md`, `spike-hid-write.md`.
+Hard rules: `.ai/rules.md`. Change this file only together with an ADR entry at the end.
+
+## Product (v0.1)
+Menu bar app (no Dock icon). One feature: **Raw Mouse in Game** — while the LoL match client
+(`com.riotgames.LeagueofLegends.GameClient`) is frontmost, every mouse-type pointer device gets
+`HIDMouseAcceleration = -1` (no acceleration, what the game's "Use software mouse" did before patch 26.24); original
+per-device values are restored when the match ends / loses focus / feature off / quit / signal / sleep / session switch,
+and after a crash on the next launch. Plus: Launch at Login toggle, About, Quit. Every feature off by default.
+
+## Layout (pure SwiftPM, no Xcode project)
+```
+Package.swift                 swift-tools 6.x, platforms: macOS 14
+Sources/SebLolUtilsCore/      pure logic, no system frameworks except Foundation (lint rule no_process_in_core)
+  RawMouse/                   RawMouseController, HeldDevice, RecoveryRecord, RawMouseStatus, restoreValue(), conflict detector
+  Game/                       GameState, ActivationPolicy, gameState(from: RunningAppsSnapshot) pure derivation
+  Menu/                       MenuModel = pure func of AppState -> [MenuItemModel] + IconState
+  Ports/                      protocols: PointerDeviceService, GameMonitor, SystemEvents, RecoveryStore,
+                              SettingsStore, LoginItemService, Clock, RepeatingTimer, Logger port
+Sources/SebLolUtilsSystem/    adapters (IOKit, AppKit, ServiceManagement); thin, no decisions
+  IOHIDPointerDeviceService   public simple client for reads/writes (spike), owns the client for its lifetime;
+                              device add/remove via IOServiceAddMatchingNotification (public) or passive-client SPI
+                              behind one bridging file if needed
+  WorkspaceGameMonitor        NSWorkspace launch/terminate/activate + runningApplications snapshot at start and wake
+  WorkspaceSystemEvents       sleep/wake, session resign/activate, kern.bootsessionuuid, running bundle ids
+  JSONFileRecoveryStore       ~/Library/Application Support/<bundle id>/raw-mouse-recovery.json, atomic writes
+  UserDefaultsSettingsStore, SMAppServiceLoginItem, DispatchRepeatingTimer, SystemClock, OSLogger
+Sources/SebLolUtils/          executable: @main SwiftUI App with MenuBarExtra(.menu), AppModel (@Observable,
+                              @MainActor) = composition root; signal handling (SIGTERM/INT/HUP -> shutdown)
+Tests/SebLolUtilsCoreTests/   Swift Testing only; fakes in Tests/SebLolUtilsCoreTests/Fakes/
+Tests/SebLolUtilsSystemTests/ only pure pieces of adapters (device filter over property dicts, JSON store in temp dir)
+scripts/check.sh              swiftlint --fix, swiftlint --strict, swift build, swift test --xunit-output + test-gate
+scripts/test-gate.sh          LC_ALL=C; fail if any test > 0.04 s or report empty; Tests/slow_tests_debt.txt (shrink-only)
+scripts/bundle.sh             build universal release, wrap .app (LSUIElement, bundle id), vtool SDK stamp fix, ad-hoc sign
+.github/workflows/ci.yml      runner label xcode-27: check.sh + bundle + upload artifact; tag -> release zip
+```
+Bundle id: `io.github.swojtyna.SebLolUtils`. Min macOS 14 (`@Observable`, `SMAppService`).
+
+## Core design
+- **Level-triggered controller** (`RawMouseController`, `@MainActor`, synchronous): keeps inputs (enabled, game state,
+  policy, sleeping, session active, terminating) and calls `reconcile()` on every event: `desired ? hold() : release()`.
+  Exact rules: `.ai/research/raw-mouse.md` §2–3 (write-ahead persist before every HID write; never capture -1; restore
+  only where value still reads -1; restoreValue follows current system value when device followed system; 2 s tick only
+  while holding or restore pending; conflict = >3 rewrites/60 s per device → stop + status names suspected app).
+- **Launch recovery** runs first, regardless of the toggle; different `bootSessionID` → clear without writes; corrupt
+  file → moved aside, no guessing.
+- **No watcher process** in v0.1 (avoid cataclysm's relaunch-from-Trash).
+- **Menu is a pure function** of `AppState` (game state, feature statuses, login item, errors) → `MenuModel`; the SwiftUI
+  view only renders it. Menu content per state: `.ai/research/menu-ux.md` (status line, one toggle with live subtitle,
+  ⚠︎ actionable rows, Launch at Login, About, Quit; option-click: Restore Now, Copy Diagnostic Info). Icon: outline idle,
+  filled while holding, badge on error. No "coming soon" rows.
+- **DI:** init injection, one composition root (`AppModel`), protocols named by role, system types suffixed by
+  mechanism (`IOHID…`, `Workspace…`, `JSONFile…`). No singletons, no global state.
+- **Time:** injected `Clock` + `RepeatingTimer`; tests use `ManualClock`/`ManualTimer.fire()`. No sleeps anywhere in tests.
+- **Logging:** `os.Logger` behind a small port; no `print`.
+
+## Testing
+Swift Testing only. `makeSUT` returns only the object under test; fakes are created in the test and passed in.
+Doubles: `Fake…` (working in-memory), `Spy…` (records calls). The 36 cases in `raw-mouse.md` §5 are the minimum for the
+controller, plus menu-model and game-state tables. Each test ≤ 0.04 s, enforced by `scripts/test-gate.sh` in CI.
+
+## Distribution
+Ad-hoc signed universal zip on GitHub Releases; README explains "Open Anyway". Developer ID + notarization later (user
+decision, USD 99/yr). macOS 26: user may have to allow the app under System Settings → Menu Bar.
+
+## ADR log
+- **ADR-001 (2026-12-09) Pure SwiftPM + bundle script.** Fastest tests (~0.8 s incremental), simplest CI; verified
+  MenuBarExtra .app builds, signs, launches. Rejected: Xcode project / XcodeGen / Tuist (heavier, no benefit for 1 target).
+- **ADR-002 (2026-12-09) Per-device HID write via public simple client.** Spike: works unentitled, visible to hidutil.
+  Global value stays the user's truth for recovery. Rejected: IOHIDSetParameter (deprecated, global), hidutil shell-out
+  (kept as fallback idea only).
+- **ADR-003 (2026-12-09) Controller with ports instead of a pure reducer.** The rules are stateful per device with
+  write-ahead ordering; a synchronous @MainActor controller over fakes is simpler to read and still tests in µs.
+  Pure functions are extracted where natural (restoreValue, device filter, game-state derivation, menu model).
+- **ADR-004 (2026-12-09) No watcher process in v0.1.** Damage after a hard crash is per-device and volatile; launch
+  recovery + replug fixes it.
