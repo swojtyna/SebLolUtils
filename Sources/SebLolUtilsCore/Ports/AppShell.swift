@@ -11,4 +11,6 @@ public protocol AppShell: AnyObject {
     func showWelcome(_ content: WelcomeContent)
     /// Ends the process. Called after `AppController.shutdown()` has restored everything.
     func terminate()
+    /// Ends the process and starts the app again once it has exited. Called after `AppController.shutdown()`.
+    func relaunch()
 }

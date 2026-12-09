@@ -11,14 +11,17 @@ public struct LeagueState: Equatable, Sendable {
         self.isClientOpen = isClientOpen
     }
 
-    /// Pure derivation from a snapshot. Follows what is running now, never launch/terminate counts.
-    public init(snapshot: RunningAppsSnapshot) {
+    /// Pure derivation from a snapshot and the on-screen window list. Follows what is running now, never
+    /// launch/terminate counts. The match is frontmost only while GameClient is frontmost *and* shows a window
+    /// (`GameWindowVisibility`); a minimized or ⌘Tabbed-away match stays frontmost to macOS but counts as background.
+    public init(snapshot: RunningAppsSnapshot, windows: [WindowEntry]) {
         let running = Set(snapshot.runningBundleIDs)
         let isFrontmost = snapshot.frontmostBundleID == KnownBundleIDs.gameClient
+            && GameWindowVisibility.hasVisibleWindow(windows, pid: snapshot.frontmostPID)
         if isFrontmost {
             match = .frontmost
         } else {
-            match = running.contains(KnownBundleIDs.gameClient) ? .background : .notRunning
+            match = snapshot.isGameRunning ? .background : .notRunning
         }
         isClientOpen = running.contains(KnownBundleIDs.leagueClient)
     }

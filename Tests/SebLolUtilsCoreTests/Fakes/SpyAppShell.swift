@@ -5,6 +5,7 @@ final class SpyAppShell: AppShell {
     private(set) var copied: [String] = []
     private(set) var aboutShown = 0
     private(set) var terminated = 0
+    private(set) var relaunched = 0
     private(set) var confirmations: [EnableConfirmation] = []
     private(set) var welcomes: [WelcomeContent] = []
     /// What the user answers in a confirmation alert.
@@ -32,5 +33,10 @@ final class SpyAppShell: AppShell {
     func terminate() {
         onTerminate?()
         terminated += 1
+    }
+
+    func relaunch() {
+        onTerminate?()
+        relaunched += 1
     }
 }

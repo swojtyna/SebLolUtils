@@ -2,7 +2,7 @@ import AppKit
 import SebLolUtilsCore
 
 /// `AppShell` over AppKit: general pasteboard, the standard About panel, `NSAlert`, the welcome window,
-/// `NSApplication.terminate`.
+/// `NSApplication.terminate`, relaunch.
 final class AppKitShell: AppShell {
 
     // MARK: - Properties
@@ -41,6 +41,22 @@ final class AppKitShell: AppShell {
     func terminate() {
         NSApplication.shared.terminate(nil)
     }
+
+    /// A small shell waits until this process has exited, then opens the bundle again, so the new copy never meets
+    /// the old one (the single-instance guard would make it quit). Outside an app bundle (`swift run`) it only quits.
+    func relaunch() {
+        let bundle = Bundle.main.bundleURL
+        if bundle.pathExtension == "app" {
+            let waiter = Process()
+            waiter.executableURL = URL(fileURLWithPath: "/bin/sh")
+            waiter.arguments = [
+                "-c", Constants.relaunchScript, "relaunch",
+                String(ProcessInfo.processInfo.processIdentifier), bundle.path,
+            ]
+            try? waiter.run()
+        }
+        NSApplication.shared.terminate(nil)
+    }
 }
 
 // MARK: - Private
@@ -49,6 +65,8 @@ private extension AppKitShell {
 
     enum Constants {
 
+        static let relaunchScript = "while /bin/kill -0 \"$1\" 2>/dev/null; do /bin/sleep 0.2; done; "
+            + "/usr/bin/open \"$2\""
         static let repository = "https://github.com/swojtyna/SebLolUtils"
         static let disclaimer = "SebLolUtils isn't endorsed by Riot Games and doesn't reflect the views or opinions "
             + "of Riot Games or anyone officially involved in producing or managing Riot Games properties. "

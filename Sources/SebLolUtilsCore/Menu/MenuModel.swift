@@ -68,16 +68,20 @@ private extension MenuModel {
         return MenuItemModel(.statusLine(title: Text.noGame, showsGameIcon: false))
     }
 
-    /// One row per missing permission, naming every enabled feature that waits for it.
+    /// One row per missing permission, naming every enabled feature that waits for it. A permission granted in
+    /// System Settings that needs a relaunch to apply offers the relaunch instead.
     static func permissionWarnings(_ rows: [FeatureRowState]) -> [MenuItemModel] {
         Permission.allCases.compactMap { permission in
-            let titles = rows
-                .filter { $0.isEnabled && $0.missingPermissions.contains(permission) }
-                .map(\.descriptor.title)
-            guard !titles.isEmpty else {
+            let waiting = rows.filter { $0.isEnabled && $0.missingPermissions.contains(permission) }
+            guard !waiting.isEmpty else {
                 return nil
             }
-            let title = "⚠︎ Allow \(permission.title) for \(list(titles))…"
+            let titles = list(waiting.map(\.descriptor.title))
+            if waiting.allSatisfy({ $0.relaunchPermissions.contains(permission) }) {
+                let title = "⚠︎ Relaunch to finish \(permission.title) for \(titles)"
+                return MenuItemModel(.warning(title: title, action: .relaunch))
+            }
+            let title = "⚠︎ Allow \(permission.title) for \(titles)…"
             return MenuItemModel(.warning(title: title, action: .grantPermission(permission)))
         }
     }
@@ -143,6 +147,9 @@ private extension MenuModel {
 
     /// Waiting for a permission beats the feature's own subtitle; without one, the explainer while off with no game.
     static func featureSubtitle(_ row: FeatureRowState, league: LeagueState) -> String? {
+        if row.isWaitingForRelaunch {
+            return "Relaunch to finish \(list(row.missingPermissions.map(\.title)))"
+        }
         if row.isWaitingForPermission {
             let noun = row.missingPermissions.count > 1 ? "permissions" : "permission"
             return "Waiting for \(list(row.missingPermissions.map(\.title))) \(noun)"

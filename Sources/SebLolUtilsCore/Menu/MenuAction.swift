@@ -6,6 +6,8 @@ public enum MenuAction: Equatable, Sendable {
     case feature(FeatureID, FeatureCommand)
     /// Open System Settings at the permission an enabled feature waits for.
     case grantPermission(Permission)
+    /// Restore everything, quit and start again: a permission granted while running takes effect only then.
+    case relaunch
     case toggleLaunchAtLogin
     case openLoginItemsSettings
     case copyDiagnostics
