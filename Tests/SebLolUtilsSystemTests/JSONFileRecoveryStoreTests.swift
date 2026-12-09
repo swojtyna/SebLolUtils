@@ -45,17 +45,29 @@ struct JSONFileRecoveryStoreTests {
         cleanUp()
     }
 
-    @Test("Corrupt file loads as corrupt and is moved aside with a timestamp")
+    @Test("Corrupt file loads as corrupt until it is moved aside")
     func corrupt() throws {
         let sut = makeSUT()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try Data("{not json".utf8).write(to: sut.fileURL)
 
         #expect(sut.load() == .corrupt)
+        #expect(sut.load() == .corrupt)
+        try sut.moveCorruptAside()
+
         #expect(sut.load() == .none)
         let names = try FileManager.default.contentsOfDirectory(atPath: directory.path)
         #expect(names == ["raw-mouse-recovery.json.corrupt-1796829000"])
         cleanUp()
+    }
+
+    @Test("Moving aside with no record is a no-op")
+    func moveAsideWithoutRecord() throws {
+        let sut = makeSUT()
+
+        try sut.moveCorruptAside()
+
+        #expect(!FileManager.default.fileExists(atPath: directory.path))
     }
 
     @Test("A record from a newer format version counts as corrupt")
