@@ -91,6 +91,41 @@ struct PermissionMonitorTests {
         #expect(sut.granted.isEmpty)
     }
 
+    @Test("Polls while a granted permission is in use, reports its revocation, and stops when no longer in use")
+    func watchesPermissionsInUse() {
+        let service = FakePermissionService(granted: [.accessibility])
+        let timer = FakeTimer()
+        let sut = makeSUT(service, timer: timer)
+        var changes = 0
+        sut.onChange = { changes += 1 }
+        sut.track([.accessibility])
+
+        sut.watch([.accessibility])
+        let pollingWhileInUse = timer.isRunning
+        timer.fire()
+        let changesWhileGranted = changes
+        service.granted = []
+        timer.fire()
+        sut.watch([])
+
+        #expect(pollingWhileInUse)
+        #expect(changesWhileGranted == 0)
+        #expect(changes == 1)
+        #expect(sut.granted.isEmpty)
+        #expect(!timer.isRunning)
+    }
+
+    @Test("Untracked permissions in use are never polled")
+    func watchIgnoresUntracked() {
+        let timer = FakeTimer()
+        let sut = makeSUT(FakePermissionService(), timer: timer)
+        sut.track([])
+
+        sut.watch([.inputMonitoring])
+
+        #expect(!timer.isRunning)
+    }
+
     @Test("Open Settings goes to the service")
     func openSettings() {
         let service = FakePermissionService()
