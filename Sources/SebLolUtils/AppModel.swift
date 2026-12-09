@@ -13,6 +13,7 @@ final class AppModel {
     private(set) var menu: MenuModel
     @ObservationIgnored private let controller: AppController
     @ObservationIgnored private var menuTrackingObserver: (any NSObjectProtocol)?
+    @ObservationIgnored private let reopenSignal = DistributedReopenSignal(bundleID: bundleID)
 
     // MARK: - Lifecycle
 
@@ -24,9 +25,15 @@ final class AppModel {
 
     // MARK: - Public
 
+    static var bundleID: String {
+        Bundle.main.bundleIdentifier ?? Constants.fallbackBundleID
+    }
+
     func launch() {
         controller.launch()
         observeMenuTracking()
+        reopenSignal.onReopen = { [weak self] in self?.controller.reopened() }
+        reopenSignal.listen()
     }
 
     func perform(_ action: MenuAction) {
@@ -45,10 +52,6 @@ private extension AppModel {
     enum Constants {
 
         static let fallbackBundleID = "io.github.swojtyna.SebLolUtils"
-    }
-
-    static var bundleID: String {
-        Bundle.main.bundleIdentifier ?? Constants.fallbackBundleID
     }
 
     static func makeController() -> AppController {

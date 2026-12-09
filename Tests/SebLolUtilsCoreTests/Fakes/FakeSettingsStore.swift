@@ -4,6 +4,7 @@ final class FakeSettingsStore: SettingsStore {
 
     var launchAtLogin = false
     var activationPolicy: ActivationPolicy = .whileFrontmost
+    var hasSeenWelcome = false
     private var enabled: Set<FeatureID> = []
     private var confirmed: Set<FeatureID> = []
 

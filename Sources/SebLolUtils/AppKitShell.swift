@@ -1,8 +1,13 @@
 import AppKit
 import SebLolUtilsCore
 
-/// `AppShell` over AppKit: general pasteboard, the standard About panel, `NSAlert`, `NSApplication.terminate`.
+/// `AppShell` over AppKit: general pasteboard, the standard About panel, `NSAlert`, the welcome window,
+/// `NSApplication.terminate`.
 final class AppKitShell: AppShell {
+
+    // MARK: - Properties
+
+    private let welcome = WelcomeWindowController()
 
     // MARK: - AppShell
 
@@ -27,6 +32,10 @@ final class AppKitShell: AppShell {
         alert.addButton(withTitle: confirmation.confirmTitle)
         alert.addButton(withTitle: confirmation.cancelTitle)
         return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    func showWelcome(_ content: WelcomeContent) {
+        welcome.show(content)
     }
 
     func terminate() {

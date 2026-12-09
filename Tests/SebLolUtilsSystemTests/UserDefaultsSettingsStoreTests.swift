@@ -19,6 +19,7 @@ struct UserDefaultsSettingsStoreTests {
         #expect(FeatureID.allCases.allSatisfy { !sut.isEnabled($0) })
         #expect(!sut.launchAtLogin)
         #expect(sut.activationPolicy == .whileFrontmost)
+        #expect(!sut.hasSeenWelcome)
         cleanUp()
     }
 
@@ -29,6 +30,7 @@ struct UserDefaultsSettingsStoreTests {
         writer.setConfirmed(.cursorRestore)
         writer.launchAtLogin = true
         writer.activationPolicy = .whileRunning
+        writer.hasSeenWelcome = true
 
         let sut = try makeSUT()
 
@@ -37,6 +39,7 @@ struct UserDefaultsSettingsStoreTests {
         #expect(!sut.hasConfirmed(.rawMouse))
         #expect(sut.launchAtLogin)
         #expect(sut.activationPolicy == .whileRunning)
+        #expect(sut.hasSeenWelcome)
         cleanUp()
     }
 

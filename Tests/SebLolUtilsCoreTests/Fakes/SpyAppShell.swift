@@ -6,6 +6,7 @@ final class SpyAppShell: AppShell {
     private(set) var aboutShown = 0
     private(set) var terminated = 0
     private(set) var confirmations: [EnableConfirmation] = []
+    private(set) var welcomes: [WelcomeContent] = []
     /// What the user answers in a confirmation alert.
     var confirms = true
     /// Runs inside `terminate()`, to check what happened before it.
@@ -22,6 +23,10 @@ final class SpyAppShell: AppShell {
     func confirm(_ confirmation: EnableConfirmation) -> Bool {
         confirmations.append(confirmation)
         return confirms
+    }
+
+    func showWelcome(_ content: WelcomeContent) {
+        welcomes.append(content)
     }
 
     func terminate() {
