@@ -42,6 +42,8 @@ struct AppControllerTests {
         "Launch reconciles the login item with the wish",
         arguments: [
             (true, LoginItemStatus.notRegistered, LoginItemStatus.enabled),
+            (true, .notFound, .enabled),
+            (false, .notFound, .notFound),
             (false, .enabled, .notRegistered),
             (false, .notRegistered, .notRegistered),
             (true, .requiresApproval, .requiresApproval),
@@ -95,14 +97,14 @@ struct AppControllerTests {
         sut.launch()
 
         sut.perform(.toggleLaunchAtLogin)
-        let failed = sut.state.loginItemFailed
+        let failure = sut.state.loginItemError
         loginItem.failCalls = false
         sut.perform(.toggleLaunchAtLogin)
 
-        #expect(failed)
+        #expect(failure == LoginItemErrorText.short(FakeError.loginItemFailed))
         #expect(settings.launchAtLogin)
         #expect(sut.state.loginItemStatus == .enabled)
-        #expect(!sut.state.loginItemFailed)
+        #expect(sut.state.loginItemError == nil)
     }
 
     @Test("Quit restores the mouse before the process ends")

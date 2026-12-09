@@ -143,15 +143,31 @@ struct MenuModelTests {
         ))))
     }
 
-    @Test("A failed Launch at Login change shows a warning and badges the icon")
+    @Test("A failed Launch at Login change shows a warning, the short reason under the toggle and badges the icon")
     func loginItemFailed() {
-        let sut = MenuModel(state: rawMouseState(loginItemFailed: true))
+        let sut = MenuModel(state: rawMouseState(loginItemError: "Operation not permitted"))
 
         #expect(sut.items[2] == MenuItemModel(.warning(
             title: "⚠︎ Couldn't change Launch at Login · Open Login Items…",
             action: .openLoginItemsSettings,
         )))
+        #expect(sut.items.contains(launchAtLoginToggle(subtitle: "Operation not permitted")))
         #expect(sut.icon == .error)
+    }
+
+    @Test(
+        "A never-registered copy (notFound) is off and clickable like notRegistered, with no warning",
+        arguments: [LoginItemStatus.notFound, .notRegistered],
+    )
+    func loginItemNotRegistered(status: LoginItemStatus) {
+        let sut = MenuModel(state: rawMouseState(loginItemStatus: status))
+
+        #expect(sut.items.contains(launchAtLoginToggle(subtitle: nil)))
+        #expect(!sut.items.contains(MenuItemModel(.warning(
+            title: "⚠︎ Couldn't change Launch at Login · Open Login Items…",
+            action: .openLoginItemsSettings,
+        ))))
+        #expect(sut.icon == .idle)
     }
 }
 
@@ -173,7 +189,7 @@ private extension MenuModelTests {
         isRawMouseEnabled: Bool = false,
         rawMouseStatus: RawMouseStatus = .off,
         loginItemStatus: LoginItemStatus = .notRegistered,
-        loginItemFailed: Bool = false,
+        loginItemError: String? = nil,
         recoveryNotice: RecoveryNotice? = nil,
     ) -> AppState {
         let presentation = RawMouseMenuText.presentation(
@@ -192,8 +208,18 @@ private extension MenuModelTests {
                 ),
             ],
             loginItemStatus: loginItemStatus,
-            loginItemFailed: loginItemFailed,
+            loginItemError: loginItemError,
         )
+    }
+
+    func launchAtLoginToggle(subtitle: String?) -> MenuItemModel {
+        MenuItemModel(.toggle(
+            title: "Launch at Login",
+            subtitle: subtitle,
+            isOn: false,
+            isEnabled: true,
+            action: .toggleLaunchAtLogin,
+        ))
     }
 
     func rawMouseToggle(subtitle: String, isOn: Bool) -> MenuItemModel {

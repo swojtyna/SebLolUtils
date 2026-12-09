@@ -46,7 +46,7 @@ private extension DiagnosticReport {
         [
             "Policy: \(policy.rawValue)",
             "League: match \(describe(state.league.match)), client \(state.league.isClientOpen ? "open" : "closed")",
-            "Launch at Login: \(describe(state.loginItemStatus))\(state.loginItemFailed ? ", last change failed" : "")",
+            "Launch at Login: \(describe(state.loginItemStatus))\(loginItemFailure)",
             "Other tools running: \(runningTools.isEmpty ? "none" : runningTools.joined(separator: ", "))",
         ]
     }
@@ -60,6 +60,10 @@ private extension DiagnosticReport {
         case .frontmost:
             "frontmost"
         }
+    }
+
+    var loginItemFailure: String {
+        state.loginItemError.map { ", last change failed: \($0)" } ?? ""
     }
 
     func describe(_ status: LoginItemStatus) -> String {

@@ -131,9 +131,9 @@ private extension MenuModel {
         [
             MenuItemModel(.toggle(
                 title: Text.launchAtLogin,
-                subtitle: loginItemSubtitle(state.loginItemStatus),
+                subtitle: loginItemSubtitle(state),
                 isOn: state.loginItemStatus == .enabled,
-                isEnabled: state.loginItemStatus != .notFound,
+                isEnabled: true,
                 action: .toggleLaunchAtLogin,
             )),
             MenuItemModel(.standard(title: Text.about, action: .about, keyEquivalent: nil)),
@@ -160,14 +160,12 @@ private extension MenuModel {
         return !row.isEnabled && league.match == .notRunning ? row.descriptor.offSubtitle : nil
     }
 
-    static func loginItemSubtitle(_ status: LoginItemStatus) -> String? {
-        switch status {
-        case .requiresApproval:
-            "Needs approval in System Settings"
-        case .notFound:
-            "Unavailable for this copy of the app"
-        case .notRegistered, .enabled:
-            nil
+    /// `.notFound` is what a never-registered copy reports (first install, reinstall with a new ad-hoc signature):
+    /// it is off like `.notRegistered`, and clicking registers it. Only a failed change explains itself.
+    static func loginItemSubtitle(_ state: AppState) -> String? {
+        if state.loginItemStatus == .requiresApproval {
+            return "Needs approval in System Settings"
         }
+        return state.loginItemError
     }
 }

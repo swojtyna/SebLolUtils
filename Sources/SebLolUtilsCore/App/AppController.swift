@@ -10,7 +10,7 @@ public final class AppController {
     public var onChange: (() -> Void)?
 
     private let env: AppEnvironment
-    private var loginItemFailed = false
+    private var loginItemError: String?
     private var isLaunched = false
     private var isShutDown = false
 
@@ -160,9 +160,9 @@ private extension AppController {
             case .unregister:
                 try env.loginItem.unregister()
             }
-            loginItemFailed = false
+            loginItemError = nil
         } catch {
-            loginItemFailed = true
+            loginItemError = LoginItemErrorText.short(error)
         }
     }
 
@@ -171,7 +171,7 @@ private extension AppController {
             league: env.features.league,
             features: env.features.rows,
             loginItemStatus: env.loginItem.status,
-            loginItemFailed: loginItemFailed,
+            loginItemError: loginItemError,
         )
     }
 }

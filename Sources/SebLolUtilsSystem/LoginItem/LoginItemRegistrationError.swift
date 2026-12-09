@@ -8,7 +8,7 @@ public enum LoginItemRegistrationError: Error, Equatable, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .appTranslocated:
-            "Move SebLolUtils to the Applications folder and open it from there to launch it at login."
+            "Move SebLolUtils to Applications and open it from there."
         }
     }
 }
