@@ -94,7 +94,7 @@ private extension MenuRowView {
     var title: String {
         switch item.kind {
         case let .statusLine(title, _), let .info(title), let .toggle(title, _, _, _, _), let .warning(title, _),
-             let .standard(title, _, _), let .sectionHeader(title):
+             let .standard(title, _, _), let .sectionHeader(title), let .submenu(title, _):
             title
         case .separator:
             ""
@@ -107,6 +107,9 @@ private extension MenuRowView {
     }
 
     var shortcut: String? {
+        if case .submenu = item.kind {
+            return "›"
+        }
         guard case let .standard(_, _, key) = item.kind, let key else { return nil }
         return "⌘" + key.uppercased()
     }
@@ -122,7 +125,7 @@ private extension MenuRowView {
             false
         case let .toggle(_, _, _, isEnabled, _):
             isEnabled
-        case .warning, .standard:
+        case .warning, .standard, .submenu:
             true
         }
     }

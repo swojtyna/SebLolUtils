@@ -12,5 +12,7 @@ public enum MenuItemKind: Equatable, Sendable {
     case warning(title: String, action: MenuAction)
     /// Plain item such as About or Quit.
     case standard(title: String, action: MenuAction, keyEquivalent: String?)
+    /// Item that opens a nested menu of `items` (e.g. a feature's options as checkmark items).
+    case submenu(title: String, items: [MenuItemModel])
     case separator
 }

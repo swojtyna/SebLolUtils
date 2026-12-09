@@ -117,7 +117,7 @@ private extension MenuModel {
             isEnabled: true,
             action: .toggle(row.descriptor.id),
         ))
-        return [toggle] + [row.presentation.alternate].compactMap { $0 }
+        return [toggle] + [row.presentation.alternate].compactMap { $0 } + row.presentation.options
     }
 
     static func footerRows(_ state: AppState) -> [MenuItemModel] {

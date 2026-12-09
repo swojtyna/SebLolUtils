@@ -44,6 +44,8 @@ public final class RawMouseFeature: Feature {
             controller.restoreNow()
         case .clearNotice:
             controller.clearRecoveryNotice()
+        case .toggleOption:
+            break
         }
     }
 

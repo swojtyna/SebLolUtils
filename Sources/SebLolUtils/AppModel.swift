@@ -58,7 +58,7 @@ private extension AppModel {
         let features: [any Feature] = [
             RawMouseAssembly.make(shared),
             HotCornersAssembly.make(shared),
-        ]
+        ] + SystemShortcutsAssembly.make(shared)
         let host = FeatureHost(
             features: features,
             game: shared.game,

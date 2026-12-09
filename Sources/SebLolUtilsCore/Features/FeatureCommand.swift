@@ -7,4 +7,6 @@ public enum FeatureCommand: Equatable, Sendable {
     case restoreNow
     /// Drop the one-time notice.
     case clearNotice
+    /// Flip one of the feature's own options, named by a key the feature defines (e.g. a submenu checkbox).
+    case toggleOption(String)
 }
