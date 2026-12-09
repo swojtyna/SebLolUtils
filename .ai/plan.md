@@ -5,7 +5,7 @@
   tag because the `xcode-27` hosted runner was not acquired twice (tag CI run 48334802247 cancelled). main CI green.
 - 163 tests ≤ 0.04 s; R1 review + verification pass done (.ai/reviews/R1.md, ADR-006..013).
 - Not yet done: real screenshots (needs Screen Recording permission for the terminal), feature tested in a real match
-  by the user, decisions: Developer ID (USD 99/yr)? policy frontmost vs while running?
+  by the user, decided: unsigned, frontmost.
 - Next ideas: linear-scaling mode + speed slider (later), cursor lock, lag diagnostics (from lol-fun-test tools).
 
 ## Milestones
@@ -20,5 +20,4 @@
 | M5 | Manual verification on this Mac, README with screenshots, v0.1.0 release zip | architect | done |
 
 ## Open questions for the user (collect, don't block)
-- Developer ID (USD 99/yr) for smooth install, or stay ad-hoc?
-- Policy default: frontmost (recommended) vs while running.
+- DECIDED 2026-12-09 (user): stay unsigned/ad-hoc (no Developer ID); policy = while frontmost.
