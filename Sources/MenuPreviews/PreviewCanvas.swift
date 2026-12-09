@@ -49,7 +49,7 @@ private extension PreviewCanvas {
 
     func menuBarItems(icon: IconState) -> some View {
         HStack(spacing: 14) {
-            Image(nsImage: MenuBarIcon.image(for: icon))
+            Image(nsImage: MenuBarIcon.image(for: icon, resources: PreviewResources.menuBarIcons))
                 .renderingMode(.template)
                 .padding(.horizontal, Constants.iconPadding)
                 .frame(height: Constants.barHeight - 4)

@@ -1,4 +1,3 @@
-import Foundation
 import SebLolUtilsCore
 import SwiftUI
 
@@ -29,8 +28,6 @@ private extension IconSheetView {
         let label: String
     }
 
-    static let resources = URL(fileURLWithPath: "Resources/MenuBar", isDirectory: true)
-
     static let states: [Entry] = [
         Entry(state: .idle, label: "Idle: nothing changed"),
         Entry(state: .holding, label: "Active during a match"),
@@ -51,7 +48,7 @@ private extension IconSheetView {
     }
 
     func bar(_ state: IconState, background: Color, foreground: Color) -> some View {
-        Image(nsImage: MenuBarIcon.image(for: state, resources: Self.resources))
+        Image(nsImage: MenuBarIcon.image(for: state, resources: PreviewResources.menuBarIcons))
             .renderingMode(.template)
             .foregroundStyle(foreground)
             .frame(width: 64, height: 30)
