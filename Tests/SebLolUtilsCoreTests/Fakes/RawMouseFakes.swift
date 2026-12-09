@@ -18,9 +18,18 @@ final class RawMouseFakes {
     let store: InMemoryRecoveryStore
     let clock = ManualClock()
     let timer = ManualTimer()
+    let logger = SpyLogSink()
 
     var environment: RawMouseEnvironment {
-        RawMouseEnvironment(devices: devices, game: game, system: system, store: store, clock: clock, timer: timer)
+        RawMouseEnvironment(
+            devices: devices,
+            game: game,
+            system: system,
+            store: store,
+            clock: clock,
+            timer: timer,
+            logger: logger,
+        )
     }
 
     /// Devices in the stored record, or [] when nothing is stored.

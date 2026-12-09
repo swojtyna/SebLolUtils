@@ -115,11 +115,10 @@ private extension MenuModel {
     }
 
     static func rawMouseRows(_ state: AppState) -> [MenuItemModel] {
-        let isOn = state.isRawMouseEnabled && state.rawMouseStatus != .writeFailed
         let toggle = MenuItemModel(.toggle(
             title: Text.rawMouse,
             subtitle: rawMouseSubtitle(state),
-            isOn: isOn,
+            isOn: state.isRawMouseEnabled,
             isEnabled: true,
             action: .toggleRawMouse,
         ))

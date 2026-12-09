@@ -9,7 +9,7 @@ struct RawMouseControllerFailureTests {
     private let m2 = RawMouseFakes.m2
     private let system = RawMouseFakes.systemValue
 
-    @Test("23. Writing -1 fails: entry saved then removed, writeFailed, next tick retries")
+    @Test("23. Writing -1 fails: entry saved then removed, writeFailed, retried after 2 s")
     func writeFails() {
         let fakes = RawMouseFakes()
         let sut = makeSUT(fakes)
@@ -23,10 +23,13 @@ struct RawMouseControllerFailureTests {
         let calls = fakes.calls { fakes.game.send(.frontmost) }
         let status = sut.status
         fakes.devices.failWrites = []
+        let earlyWrites = fakes.writes { fakes.timer.fire() }
+        fakes.clock.advance(by: 2)
         let retryWrites = fakes.writes { fakes.timer.fire() }
 
         #expect(calls == [.save(saved), .write(-1, m1.id), .clear])
         #expect(status == .writeFailed)
+        #expect(earlyWrites.isEmpty)
         #expect(retryWrites == [.write(-1, m1.id)])
         #expect(sut.status == .active(deviceCount: 1))
     }
@@ -65,6 +68,41 @@ struct RawMouseControllerFailureTests {
 
         #expect(endWrites.contains(.write(system, m1.id)))
         #expect(sut.status == .waitingForGame)
+    }
+
+    @Test("A failing write backs off 2, 4, 8 … up to 60 s and logs once")
+    func writeFailureBacksOff() {
+        let fakes = RawMouseFakes()
+        let sut = makeSUT(fakes)
+        fakes.devices.failWrites = [m1.id]
+        var attempts: [TimeInterval] = []
+
+        fakes.game.send(.frontmost)
+        attempts.append(0)
+        for second in stride(from: 2, through: 140, by: 2) {
+            fakes.clock.advance(by: 2)
+            if !fakes.writes(during: { fakes.timer.fire() }).isEmpty {
+                attempts.append(TimeInterval(second))
+            }
+        }
+
+        #expect(attempts == [0, 2, 6, 14, 30, 62, 122])
+        #expect(fakes.logger.entries.count == 1)
+        #expect(sut.status == .writeFailed)
+    }
+
+    @Test("Try Again after a write failure retries at once")
+    func retryIgnoresBackoff() {
+        let fakes = RawMouseFakes()
+        let sut = makeSUT(fakes)
+        fakes.devices.failWrites = [m1.id]
+        fakes.game.send(.frontmost)
+        fakes.devices.failWrites = []
+
+        let writes = fakes.writes { sut.retry() }
+
+        #expect(writes == [.write(-1, m1.id)])
+        #expect(sut.status == .active(deviceCount: 1))
     }
 
     @Test("A failing save prevents the HID write")

@@ -35,6 +35,7 @@ public final class RawMouseController {
     private var written: [PointerDeviceID: HeldDevice] = [:]
     private var conflicts = ConflictTracker()
     private var missedScans = MissedScanCounter()
+    private var backoff = WriteRetryBackoff()
     private var lastHoldFailed = false
 
     // MARK: - Lifecycle
@@ -195,11 +196,13 @@ private extension RawMouseController {
             return true
         }
         if let index = heldIndex(of: device.id) {
-            guard current != Self.rawValue, !conflicts.isConflicted(device.id) else {
-                return true
-            }
             return reassert(at: index, current: current)
         }
+        return capture(device, current: current)
+    }
+
+    /// A device without an entry: capture its value (write-ahead, then -1), adopt it, or leave it to the user.
+    func capture(_ device: PointerDevice, current: Int32) -> Bool {
         guard !ignored.contains(device.id) else {
             return true
         }
@@ -207,11 +210,18 @@ private extension RawMouseController {
             adoptOrIgnore(device.id)
             return true
         }
+        guard backoff.canAttempt(device.id, at: now) else {
+            return false
+        }
         held.append(makeEntry(for: device, original: current))
         return persistThenWriteRaw(device.id)
     }
 
+    /// A held device read `current`: if someone changed it, adopt the value and write -1 again (unless in conflict).
     func reassert(at index: Int, current: Int32) -> Bool {
+        guard current != Self.rawValue, !conflicts.isConflicted(held[index].deviceID) else {
+            return true
+        }
         if case .stop(let before) = conflicts.registerRewrite(of: held[index], at: now) {
             if let before {
                 held[index] = before
@@ -240,24 +250,35 @@ private extension RawMouseController {
     func persistThenWriteRaw(_ id: PointerDeviceID) -> Bool {
         guard persist() else {
             removeHeld(id)
+            backoff.recordFailure(of: id, at: now)
             return false
         }
         if let index = heldIndex(of: id) {
             written[id] = held[index]
         }
-        if env.devices.setAcceleration(Self.rawValue, of: id) {
+        let current = writeRaw(id)
+        guard current != Self.rawValue else {
+            backoff.recordSuccess(of: id)
             return true
         }
-        env.logger.log(.error, "Raw Mouse: writing -1 failed")
-        let current = env.devices.acceleration(of: id)
-        if current == Self.rawValue {
-            return true
+        writeFailed(id, current: current)
+        return false
+    }
+
+    /// Unreadable after the failed write keeps the entry (it may be ours); a real value drops it.
+    func writeFailed(_ id: PointerDeviceID, current: Int32?) {
+        if backoff.recordFailure(of: id, at: now) {
+            env.logger.log(.error, "Raw Mouse: writing -1 failed; retrying with backoff")
         }
         if current != nil {
             removeHeld(id)
             persist()
         }
-        return false
+    }
+
+    /// The value after writing -1: -1 when it landed, even if the write reported failure.
+    func writeRaw(_ id: PointerDeviceID) -> Int32? {
+        env.devices.setAcceleration(Self.rawValue, of: id) ? Self.rawValue : env.devices.acceleration(of: id)
     }
 
     /// Drops held entries missing from three non-empty scans in a row; an empty scan proves nothing.
@@ -312,6 +333,7 @@ private extension RawMouseController {
     func resetSession() {
         ignored.removeAll()
         conflicts.reset()
+        backoff.reset()
         lastHoldFailed = false
     }
 

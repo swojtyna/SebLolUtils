@@ -127,7 +127,7 @@ struct MenuModelTests {
         #expect(sut.icon == expected)
     }
 
-    @Test("F. Write failed: Try Again row with Option-only diagnostics, toggle unchecked, preference kept")
+    @Test("F. Write failed: Try Again row with Option-only diagnostics, toggle stays checked (feature on)")
     func writeFailed() {
         let sut = MenuModel(state: AppState(isRawMouseEnabled: true, rawMouseStatus: .writeFailed))
 
@@ -139,7 +139,7 @@ struct MenuModelTests {
             ),
             MenuItemModel(.separator),
         ])
-        #expect(sut.items[5] == rawMouseToggle(subtitle: "Failed – your settings are unchanged", isOn: false))
+        #expect(sut.items[5] == rawMouseToggle(subtitle: "Failed – your settings are unchanged", isOn: true))
     }
 
     @Test("Restore pending: Restore Now warning above a still-checked toggle")
