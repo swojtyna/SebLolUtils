@@ -20,7 +20,7 @@ env:
 jobs:
   check-and-bundle:
     runs-on: ${{ vars.MACOS_RUNNER || 'xcode-27' }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
 
@@ -76,10 +76,11 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
           security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
           rm -f "$RUNNER_TEMP/signing.p12"
-          # Self-signed: trust it for code signing in this keychain only.
-          security find-certificate -c "${{ secrets.MACOS_SIGNING_IDENTITY }}" -p "$KEYCHAIN" > "$RUNNER_TEMP/cert.pem"
-          security add-trusted-cert -r trustRoot -p codeSign -k "$KEYCHAIN" "$RUNNER_TEMP/cert.pem" || echo "::warning::could not set trust; codesign may still work"
-          echo "SIGN_IDENTITY=${{ secrets.MACOS_SIGNING_IDENTITY }}" >> "$GITHUB_ENV"
+          # No trust settings: `security add-trusted-cert` waits for a GUI password on a headless runner. codesign signs
+          # with the imported identity by its SHA-1 even though the self-signed cert isn't trusted.
+          HASH="$(security find-certificate -c "${{ secrets.MACOS_SIGNING_IDENTITY }}" -Z "$KEYCHAIN" | awk '/SHA-1/ {print $3}')"
+          [ -n "$HASH" ] || { echo "::error::signing certificate not found in the imported keychain"; exit 1; }
+          echo "SIGN_IDENTITY=$HASH" >> "$GITHUB_ENV"
 
       - name: Bundle .app
         run: scripts/bundle.sh
