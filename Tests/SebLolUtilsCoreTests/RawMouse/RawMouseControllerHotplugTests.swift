@@ -139,11 +139,12 @@ struct RawMouseControllerHotplugTests {
         fakes.timer.fire()
 
         #expect(afterTwo == [m1.id.registryID, m2.id.registryID])
-        #expect(fakes.recorded.map(\.registryID) == [m2.id.registryID])
+        // m1 is no longer held but may still be at -1: the record keeps it until it is restored (ADR-006).
+        #expect(fakes.recorded.map(\.registryID) == [m2.id.registryID, m1.id.registryID])
         #expect(sut.status == .active(deviceCount: 1))
     }
 
-    @Test("Unreadable and missing at release: kept for two scans, dropped on the third")
+    @Test("Unreadable and missing at release: held for two scans, dropped on the third but kept in the record")
     func releaseSideMisses() {
         let fakes = RawMouseFakes(mice: [m1: system, m2: system])
         let sut = makeHoldingSUT(fakes)
@@ -156,7 +157,7 @@ struct RawMouseControllerHotplugTests {
         fakes.timer.fire()
 
         #expect(status == .restorePending)
-        #expect(fakes.store.stored == .none)
+        #expect(fakes.recorded == [RawMouseFakes.entry(m1, original: system)])
         #expect(sut.status == .waitingForGame)
     }
 }

@@ -30,9 +30,8 @@ public final class RawMouseController {
     private var held: [HeldDevice] = []
     /// Devices that already read -1 with no record: the user's own choice, never touched this session.
     private var ignored: Set<PointerDeviceID> = []
-    /// Last entry of every device this app wrote -1 to (registry ids are unique within a boot). Such a device reading
-    /// -1 without an entry is ours, never the user's choice.
-    private var written: [PointerDeviceID: HeldDevice] = [:]
+    /// Every device this app wrote -1 to this boot. Such a device reading -1 without an entry is ours, never the user's.
+    private var written = WriteLedger()
     private var conflicts = ConflictTracker()
     private var missedScans = MissedScanCounter()
     private var backoff = WriteRetryBackoff()
@@ -132,6 +131,7 @@ private extension RawMouseController {
     func handle(_ event: PointerDeviceEvent) {
         if case .removed(let id) = event, heldIndex(of: id) != nil {
             removeHeld(id)
+            written.lostTrack(of: id, keepInRecord: false)
             persist()
         }
         reconcile()
@@ -164,7 +164,7 @@ private extension RawMouseController {
         if isDesired {
             hold(present)
         } else {
-            release()
+            release(present)
         }
         updateTimer()
         updateTerminationGuard()
@@ -185,7 +185,7 @@ private extension RawMouseController {
             return false
         case .held(let entries):
             held = entries
-            held.forEach { written[$0.deviceID] = $0 }
+            held.forEach { written.wrote($0) }
             return true
         }
     }
@@ -235,6 +235,7 @@ private extension RawMouseController {
         if case .stop(let before) = conflicts.registerRewrite(of: held[index], at: now) {
             if let before {
                 held[index] = before
+                written.update(before)
                 persist()
             }
             env.logger.log(.info, "Raw Mouse: another writer keeps changing a device; stopped rewriting it")
@@ -247,11 +248,12 @@ private extension RawMouseController {
 
     /// A device at -1 with no entry: ours if this app wrote it this boot (re-adopt its last entry), else the user's.
     func adoptOrIgnore(_ id: PointerDeviceID) {
-        guard let entry = written[id] else {
+        guard let entry = written.entry(for: id) else {
             ignored.insert(id)
             return
         }
         held.append(entry)
+        written.wrote(entry)
         persist()
     }
 
@@ -264,7 +266,7 @@ private extension RawMouseController {
             return false
         }
         if let index = heldIndex(of: id) {
-            written[id] = held[index]
+            written.wrote(held[index])
         }
         let current = writeRaw(id)
         guard current != Self.rawValue else {
@@ -282,6 +284,7 @@ private extension RawMouseController {
         }
         if current != nil {
             removeHeld(id)
+            written.settled(id)
             persist()
         }
     }
@@ -300,16 +303,27 @@ private extension RawMouseController {
         guard !gone.isEmpty else {
             return
         }
-        gone.forEach(removeHeld)
+        for id in gone {
+            removeHeld(id)
+            written.lostTrack(of: id, keepInRecord: true)
+        }
         persist()
     }
 
     // MARK: Release
 
-    func release() {
-        let before = held
-        held = held.filter { !restore($0) }
-        if held != before {
+    /// Restores held entries, and present devices this app wrote whose entry was dropped (they come back at -1).
+    func release(_ present: [PointerDevice]) {
+        let before = recordEntries
+        held += written.awaitingRestore(present: present.map(\.id), held: Set(held.map(\.deviceID)))
+        held = held.filter { entry in
+            let done = restore(entry)
+            if done {
+                written.settled(entry.deviceID)
+            }
+            return !done
+        }
+        if recordEntries != before {
             persist()
         }
         if held.isEmpty {
@@ -410,7 +424,12 @@ private extension RawMouseController {
 
     // MARK: Record
 
-    /// Saves the held entries, or clears the record when there are none. Returns false when the store failed.
+    /// Held entries plus dropped devices that may still be at -1 (missed scans).
+    var recordEntries: [HeldDevice] {
+        held + written.recordedEntries(excluding: Set(held.map(\.deviceID)))
+    }
+
+    /// Saves the record entries, or clears the record when there are none. Returns false when the store failed.
     @discardableResult
     func persist() -> Bool {
         RecoveryRecordWriter(
@@ -418,7 +437,7 @@ private extension RawMouseController {
             bootSessionID: env.system.bootSessionID,
             clock: env.clock,
             logger: env.logger,
-        ).write(held)
+        ).write(recordEntries)
     }
 
     func makeEntry(for device: PointerDevice, original: Int32) -> HeldDevice {

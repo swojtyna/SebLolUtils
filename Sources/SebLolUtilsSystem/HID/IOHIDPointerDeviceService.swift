@@ -7,9 +7,10 @@ import SebLolUtilsCore
 /// `PointerDeviceService` over the public HID simple client (no entitlements, no private symbols).
 ///
 /// The client is owned for the whole lifetime of this object: `IOHIDServiceClient`s die with their client.
-/// Device add/remove comes from IOKit notifications on `IOHIDEventService` followed by a re-enumeration diff
-/// (the HID event system publishes a service a moment after IOKit does, so the diff is repeated shortly after);
-/// if IOKit notifications are unavailable, the device list is diffed every 2 s instead. Events arrive on main.
+/// Device add/remove comes from IOKit notifications on `IOHIDEventService` followed by re-enumeration (the HID event
+/// system publishes a service a moment after IOKit does, so it is repeated shortly after); if IOKit notifications are
+/// unavailable, the device list is polled every 2 s instead. `.removed` only on a termination of that service or after
+/// repeated misses (`PointerDeviceTracker`, ADR-006); a failed enumeration emits nothing. Events arrive on main.
 public final class IOHIDPointerDeviceService: PointerDeviceService {
 
     // MARK: - Properties
@@ -19,7 +20,7 @@ public final class IOHIDPointerDeviceService: PointerDeviceService {
     private let fallbackTimer: any RepeatingTimer
     private let log: (any LogSink)?
     private var services: [PointerDeviceID: (service: IOHIDServiceClient, device: PointerDevice)] = [:]
-    private var knownDevices: [PointerDevice] = []
+    private var tracker = PointerDeviceTracker()
     private var watcher: IOKitServiceWatcher?
 
     // MARK: - Lifecycle
@@ -28,7 +29,7 @@ public final class IOHIDPointerDeviceService: PointerDeviceService {
         client = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
         self.fallbackTimer = fallbackTimer
         self.log = log
-        knownDevices = enumerate()
+        tracker = PointerDeviceTracker(known: enumerate())
         startObserving()
     }
 
@@ -76,17 +77,21 @@ private extension IOHIDPointerDeviceService {
     }
 
     func startObserving() {
-        watcher = IOKitServiceWatcher(className: Constants.watchedClass) { [weak self] in
-            self?.serviceSetChanged()
+        watcher = IOKitServiceWatcher(className: Constants.watchedClass) { [weak self] change in
+            self?.serviceSetChanged(change)
         }
         guard watcher == nil else { return }
+        tracker.alwaysCountsMisses = true
         log?.log(.error, "IOKit notifications unavailable; polling HID devices every 2 s")
         fallbackTimer.start(every: Constants.pollInterval) { [weak self] in
             self?.diffAndEmit()
         }
     }
 
-    func serviceSetChanged() {
+    func serviceSetChanged(_ change: IOKitServiceChange) {
+        if case .terminated(let registryIDs, let unmapped) = change {
+            emit(tracker.terminated(registryIDs: registryIDs, unmapped: unmapped))
+        }
         diffAndEmit()
         for delay in Constants.settleDelays {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
@@ -96,9 +101,10 @@ private extension IOHIDPointerDeviceService {
     }
 
     func diffAndEmit() {
-        let devices = enumerate()
-        let events = pointerDeviceChanges(from: knownDevices, to: devices)
-        knownDevices = devices
+        emit(tracker.scanned(enumerate()))
+    }
+
+    func emit(_ events: [PointerDeviceEvent]) {
         for event in events {
             onEvent?(event)
         }
