@@ -2,6 +2,8 @@
 public struct PointerDevice: Equatable, Sendable {
 
     public static let defaultAccelerationKey = "HIDMouseAcceleration"
+    /// Negative acceleration skips the accelerator entirely: raw 1:1 deltas (raw-mouse.md F3).
+    public static let rawAcceleration: Int32 = -1
 
     public let id: PointerDeviceID
     /// From `HIDPointerAccelerationType`.
