@@ -12,6 +12,8 @@ public enum HotCornersStatus: Equatable, Sendable {
     case active(count: Int)
     /// `count` corners wait to be given back until the match is not in front (ADR-024).
     case restoreDeferred(count: Int)
+    /// No durable place for the journal (Application Support unavailable): nothing written.
+    case noJournal
     /// A configuration profile controls the corners; nothing written.
     case managed
     /// Could not save the journal or write the corners; the user's corners are unchanged.

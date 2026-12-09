@@ -13,8 +13,12 @@ struct SharedAdapters {
     /// Ask it for a lease per feature.
     let termination: TerminationLeases
     let clock: any WallClock
-    /// Where feature journals live (`<feature-id>-recovery.json`).
+    /// Where boot-scoped feature journals live (`<feature-id>-recovery.json`); the per-user temp dir when Application
+    /// Support cannot be resolved, which survives a crash within the same boot.
     let journalDirectory: URL
+    /// Application Support only, for journals of settings that survive a reboot (Hot Corners, Shake to Locate). nil
+    /// when it cannot be resolved: those features then stay off with a warning instead of a temp dir a reboot wipes.
+    let persistentJournalDirectory: URL?
 
     // MARK: - Public
 

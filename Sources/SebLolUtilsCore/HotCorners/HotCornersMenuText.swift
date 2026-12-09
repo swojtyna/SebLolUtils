@@ -39,6 +39,7 @@ private extension HotCornersMenuText {
         static let applyFailed = "⚠︎ Couldn't turn off Hot Corners · Try Again"
         static let restorePending = "⚠︎ Hot Corners not restored · Restore Now"
         static let restoreNow = "Restore Hot Corners Now"
+        static let noJournal = "⚠︎ Can't save restore data (Application Support) · Copy Diagnostic Info"
     }
 
     static func subtitle(isEnabled: Bool, status: HotCornersStatus, league: LeagueState) -> String {
@@ -63,6 +64,8 @@ private extension HotCornersMenuText {
             "Restored · off again next time League starts"
         case .managed:
             "Managed by your organization · not changed"
+        case .noJournal:
+            "Off · nowhere to save your settings for restore"
         case .applyFailed:
             "Failed – your Hot Corners are unchanged"
         case .restorePending:
@@ -78,6 +81,8 @@ private extension HotCornersMenuText {
             [MenuItemModel(.warning(title: Text.applyFailed, action: .feature(.hotCorners, .retry)))]
         case .restorePending:
             [MenuItemModel(.warning(title: Text.restorePending, action: .feature(.hotCorners, .restoreNow)))]
+        case .noJournal:
+            [MenuItemModel(.warning(title: Text.noJournal, action: .copyDiagnostics))]
         case .off, .waitingForGame, .applyDeferred, .paused, .active, .restoreDeferred, .managed:
             []
         }
@@ -106,7 +111,7 @@ private extension HotCornersMenuText {
 
     static func activity(_ status: HotCornersStatus) -> FeatureActivity {
         switch status {
-        case .applyFailed, .restorePending:
+        case .applyFailed, .restorePending, .noJournal:
             .attention
         case .active(let count) where count > 0:
             .active

@@ -26,10 +26,13 @@ public final class ShakeToLocateFeature: Feature {
 
     // MARK: - Lifecycle
 
-    /// - Parameter bootSessionID: stamped into the record for diagnostics; the persistent scope ignores it.
+    /// - Parameters:
+    ///   - journal: nil when Application Support is unavailable; the feature then changes nothing (no temp-dir
+    ///     fallback: a reboot would wipe the original).
+    ///   - bootSessionID: stamped into the record for diagnostics; the persistent scope ignores it.
     public init(
         service: any FindCursorService,
-        journal: any Journal<ShakeToLocateRecord>,
+        journal: (any Journal<ShakeToLocateRecord>)?,
         bootSessionID: String,
         termination: any TerminationGuard,
         logger: any LogSink,
@@ -64,6 +67,10 @@ public final class ShakeToLocateFeature: Feature {
     public func reconcile(_ context: FeatureContext) {
         self.context = context
         guard service.isAvailable else {
+            return
+        }
+        guard setting.hasJournal else {
+            reportNoJournal()
             return
         }
         let before = (status, held)
@@ -150,6 +157,14 @@ private extension ShakeToLocateFeature {
 
     /// The private call is gone (e.g. after a macOS update) but a crash left shake off: put the preference back with
     /// public CFPreferences, which WindowServer applies at the next login, and drop the record.
+    func reportNoJournal() {
+        let wanted: ShakeToLocateStatus = context.isEnabled ? .noJournal : .idle
+        if status != wanted {
+            status = wanted
+            onChange?()
+        }
+    }
+
     func recoverWithoutSkyLight() {
         guard let record = setting.recover(isStale: isStale) else {
             return

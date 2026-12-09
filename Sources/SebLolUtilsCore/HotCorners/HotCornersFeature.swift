@@ -49,6 +49,9 @@ public final class HotCornersFeature: Feature {
         if let failure {
             return failure
         }
+        if !setting.hasJournal, context.isEnabled {
+            return .noJournal
+        }
         if let held {
             return isHoldWanted(context) ? .active(count: held.count) : .restoreDeferred(count: held.count)
         }
@@ -176,7 +179,7 @@ private extension HotCornersFeature {
     }
 
     func apply() {
-        guard held == nil, failure == nil, canRestartDock(context) else {
+        guard held == nil, failure == nil, setting.hasJournal, canRestartDock(context) else {
             return
         }
         if env.corners.isManaged() {
