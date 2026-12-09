@@ -145,3 +145,7 @@ decision, USD 99/yr). macOS 26: user may have to allow the app under System Sett
 - **ADR-023 (2026-12-09, user) Cursor Lock edge inset is a separate option, off by default.** Keeping the pointer
   1–2 pt off the top edge / edges next to another display prevents the cursor bug trigger, but kills edge camera pan
   (the user uses edge pan).
+- **ADR-024 (2026-12-09, R2 P3) Hot Corners apply/restore never while the match is frontmost.** Apply when the League
+  client (LeagueClientUx) or GameClient is running but GameClient is not frontmost (lobby/champ select), keep off for
+  the whole League session, restore after both have exited. If the feature is toggled on (or retried) mid-match, defer
+  until the match is not frontmost. Avoids Dock restarts kicking a fullscreen match out of its Space.
