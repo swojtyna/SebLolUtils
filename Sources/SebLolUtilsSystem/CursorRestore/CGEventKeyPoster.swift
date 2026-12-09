@@ -10,32 +10,31 @@ import SebLolUtilsCore
 /// game the press does whatever that key is bound to. The enable alert says so.
 public final class CGEventKeyPoster: KeyPoster {
 
-    /// `kVK_ANSI_A` (Carbon `Events.h`): the physical A key position.
-    static let keyCodeA: CGKeyCode = 0x00
-
     // MARK: - Lifecycle
 
     public init() {}
 
     // MARK: - Public
 
-    /// The key-down and key-up `pressA()` posts, built but not posted; nil when macOS refuses to create them.
-    static func keyEvents(source: CGEventSource?) -> [CGEvent]? {
-        guard let down = CGEvent(keyboardEventSource: source, virtualKey: keyCodeA, keyDown: true),
-              let up = CGEvent(keyboardEventSource: source, virtualKey: keyCodeA, keyDown: false)
-        else {
-            return nil
+    /// The events for `stroke` (`KeyStroke.pressA`, pinned by a pure Core test); nil when macOS refuses to create one.
+    static func keyEvents(_ stroke: KeyStroke, source: CGEventSource?) -> [CGEvent]? {
+        var events: [CGEvent] = []
+        for isDown in stroke.phases {
+            let keyCode = CGKeyCode(stroke.keyCode)
+            guard let event = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: isDown) else {
+                return nil
+            }
+            event.flags = CGEventFlags(rawValue: stroke.flags)
+            events.append(event)
         }
-        down.flags = []
-        up.flags = []
-        return [down, up]
+        return events
     }
 
     // MARK: - KeyPoster
 
     public func pressA() -> Bool {
         guard CGPreflightPostEventAccess(),
-              let events = Self.keyEvents(source: CGEventSource(stateID: .hidSystemState))
+              let events = Self.keyEvents(.pressA, source: CGEventSource(stateID: .hidSystemState))
         else {
             return false
         }
