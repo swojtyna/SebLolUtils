@@ -35,6 +35,13 @@ let package = Package(
             dependencies: ["SebLolUtilsCore", "SebLolUtilsSystem"],
             swiftSettings: mainActorSettings,
         ),
+        // Dev-only: renders README menu previews (scripts/render-previews.sh). Not copied into the .app.
+        // MenuBarIcon.swift is a symlink to the app's file, so the previews draw the shipped glyphs.
+        .executableTarget(
+            name: "MenuPreviews",
+            dependencies: ["SebLolUtilsCore"],
+            swiftSettings: mainActorSettings,
+        ),
         .testTarget(
             name: "SebLolUtilsCoreTests",
             dependencies: ["SebLolUtilsCore"],
