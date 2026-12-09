@@ -54,23 +54,27 @@ private extension AppModel {
     static func makeController() -> AppController {
         let devices = IOHIDPointerDeviceService(log: OSLogSink(subsystem: bundleID, category: "HID"))
         let game = WorkspaceGameMonitor()
-        let rawMouse = RawMouseController(environment: RawMouseEnvironment(
-            devices: devices,
-            game: game,
-            system: WorkspaceSystemEvents(),
-            store: makeRecoveryStore(),
-            clock: SystemClock(),
-            timer: DispatchRepeatingTimer(),
-            logger: OSLogSink(subsystem: bundleID, category: "RawMouse"),
-        ))
         return AppController(environment: AppEnvironment(
-            rawMouse: rawMouse,
+            rawMouse: makeRawMouse(devices: devices, game: game),
             game: game,
             devices: devices,
             settings: UserDefaultsSettingsStore(defaults: .standard),
             loginItem: SMAppServiceLoginItem(),
             shell: AppKitShell(),
             info: makeAppInfo(),
+        ))
+    }
+
+    static func makeRawMouse(devices: IOHIDPointerDeviceService, game: WorkspaceGameMonitor) -> RawMouseController {
+        RawMouseController(environment: RawMouseEnvironment(
+            devices: devices,
+            game: game,
+            system: WorkspaceSystemEvents(),
+            store: makeRecoveryStore(),
+            clock: SystemClock(),
+            timer: DispatchRepeatingTimer(),
+            termination: ProcessInfoTerminationGuard(),
+            logger: OSLogSink(subsystem: bundleID, category: "RawMouse"),
         ))
     }
 

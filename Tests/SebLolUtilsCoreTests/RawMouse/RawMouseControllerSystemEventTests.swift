@@ -35,6 +35,24 @@ struct RawMouseControllerSystemEventTests {
         #expect(activateWrites == [.write(-1, m1.id)])
     }
 
+    @Test("Sudden and automatic termination are off exactly while devices are held")
+    func terminationGuard() {
+        let fakes = RawMouseFakes()
+        let sut = makeHoldingSUT(fakes)
+        let whileHolding = fakes.termination.calls
+        fakes.devices.failWrites = [m1.id]
+        fakes.game.send(.notRunning)
+        let whilePending = fakes.termination.calls
+        fakes.devices.failWrites = []
+
+        fakes.timer.fire()
+
+        #expect(whileHolding == [false])
+        #expect(whilePending == [false])
+        #expect(fakes.termination.calls == [false, true])
+        #expect(sut.status == .waitingForGame)
+    }
+
     @Test("Status changes are reported through onChange")
     func reportsChanges() {
         let fakes = RawMouseFakes()

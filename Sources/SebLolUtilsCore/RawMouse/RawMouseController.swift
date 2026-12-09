@@ -37,6 +37,7 @@ public final class RawMouseController {
     private var missedScans = MissedScanCounter()
     private var backoff = WriteRetryBackoff()
     private var lastHoldFailed = false
+    private var blocksTermination = false
 
     // MARK: - Lifecycle
 
@@ -158,6 +159,7 @@ private extension RawMouseController {
             release()
         }
         updateTimer()
+        updateTerminationGuard()
         updateCrashNotice()
         updateStatus()
     }
@@ -344,6 +346,14 @@ private extension RawMouseController {
         } else if !shouldTick, env.timer.isRunning {
             env.timer.stop()
         }
+    }
+
+    func updateTerminationGuard() {
+        guard blocksTermination != !held.isEmpty else {
+            return
+        }
+        blocksTermination = !held.isEmpty
+        env.termination.setSuddenTerminationAllowed(!blocksTermination)
     }
 
     func updateStatus() {

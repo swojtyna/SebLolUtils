@@ -8,6 +8,7 @@ public struct RawMouseEnvironment {
     public let store: any RecoveryStore
     public let clock: any WallClock
     public let timer: any RepeatingTimer
+    public let termination: any TerminationGuard
     public let logger: any LogSink
 
     public init(
@@ -17,6 +18,7 @@ public struct RawMouseEnvironment {
         store: any RecoveryStore,
         clock: any WallClock,
         timer: any RepeatingTimer,
+        termination: any TerminationGuard,
         logger: any LogSink = NoopLogSink(),
     ) {
         self.devices = devices
@@ -25,6 +27,7 @@ public struct RawMouseEnvironment {
         self.store = store
         self.clock = clock
         self.timer = timer
+        self.termination = termination
         self.logger = logger
     }
 }

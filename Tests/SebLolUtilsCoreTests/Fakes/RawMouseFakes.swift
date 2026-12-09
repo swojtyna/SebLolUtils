@@ -19,6 +19,7 @@ final class RawMouseFakes {
     let clock = ManualClock()
     let timer = ManualTimer()
     let logger = SpyLogSink()
+    let termination = SpyTerminationGuard()
 
     var environment: RawMouseEnvironment {
         RawMouseEnvironment(
@@ -28,6 +29,7 @@ final class RawMouseFakes {
             store: store,
             clock: clock,
             timer: timer,
+            termination: termination,
             logger: logger,
         )
     }
