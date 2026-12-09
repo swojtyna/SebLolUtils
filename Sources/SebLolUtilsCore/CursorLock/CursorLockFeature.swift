@@ -71,6 +71,7 @@ public final class CursorLockFeature: Feature {
                 LockAreaResolver.display(containing: $0.frame.center, in: displays)
             },
             notice: notice,
+            isEdgeInsetOn: environment.store.isEdgeInsetOn,
         )
     }
 
@@ -185,7 +186,7 @@ private extension CursorLockFeature {
 
     /// The area's clamp, unless the tap is down or a press that started outside is still held.
     func desiredClamp() -> LockClamp? {
-        guard !didTapFail, let clamp = area?.clamp else {
+        guard !didTapFail, let clamp = area.map(clamp(for:)) else {
             isDeferred = false
             return nil
         }
@@ -224,7 +225,20 @@ private extension CursorLockFeature {
         }
     }
 
+    /// The area's clamp, pulled off the top and shared display edges when the edge inset option is on.
+    func clamp(for area: LockArea) -> LockClamp {
+        guard environment.store.isEdgeInsetOn, let display = area.display else {
+            return area.clamp
+        }
+        return LockEdgeInset.apply(to: area.clamp, on: display, displays: displays)
+    }
+
     func choose(_ id: String) {
+        if id == CursorLockMenuText.edgeInsetOptionID {
+            environment.store.isEdgeInsetOn.toggle()
+            inputsChanged()
+            return
+        }
         guard let preset = LockAreaPreset(id: id) else {
             return
         }

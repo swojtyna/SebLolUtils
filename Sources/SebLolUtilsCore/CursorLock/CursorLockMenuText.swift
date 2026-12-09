@@ -8,6 +8,9 @@ public enum CursorLockMenuText {
         permissions: [.inputMonitoring],
     )
 
+    /// `FeatureCommand.toggleOption` key of the edge inset option (ADR-023).
+    public static let edgeInsetOptionID = "edgeInset"
+
     /// Shown under the toggle while Input Monitoring is missing: why macOS asks, in plain words.
     public static let permissionExplainer = [
         "macOS calls watching the pointer “Input Monitoring”.",
@@ -22,13 +25,20 @@ public enum CursorLockMenuText {
         setting: LockAreaSetting,
         gameDisplay: LockDisplay?,
         notice: String?,
+        isEdgeInsetOn: Bool = false,
     ) -> FeaturePresentation {
         FeaturePresentation(
             subtitle: subtitle(status),
             warnings: status == .tapFailed ? [retryWarning] : [],
             notice: notice,
             options: context.isEnabled
-                ? rows(context: context, status: status, setting: setting, display: gameDisplay)
+                ? rows(
+                    context: context,
+                    status: status,
+                    setting: setting,
+                    display: gameDisplay,
+                    isEdgeInsetOn: isEdgeInsetOn,
+                )
                 : [],
             activity: activity(status),
         )
@@ -68,6 +78,8 @@ private extension CursorLockMenuText {
         static let tapFailed = "Couldn't start · the cursor is free"
         static let retry = "⚠︎ Couldn't start Cursor Lock · Try Again"
         static let custom = "Custom…"
+        static let edgeInset = "Keep 2 pt Off Top & Shared Edges"
+        static let edgeInsetSubtitle = "Avoids the cursor bug there · no edge pan on those edges"
     }
 
     static var retryWarning: MenuItemModel {
@@ -105,6 +117,7 @@ private extension CursorLockMenuText {
         status: CursorLockStatus,
         setting: LockAreaSetting,
         display: LockDisplay?,
+        isEdgeInsetOn: Bool,
     ) -> [MenuItemModel] {
         let explainer = context.hasPermissions ? [] : permissionExplainer.map { MenuItemModel(.info(title: $0)) }
         var area: LockArea?
@@ -113,7 +126,8 @@ private extension CursorLockMenuText {
         }
         let submenu = MenuItemModel(.submenu(
             title: areaTitle(setting: setting, area: area),
-            items: presetItems(selected: LockAreaPreset.matching(setting), display: display),
+            items: presetItems(selected: LockAreaPreset.matching(setting), display: display)
+                + [MenuItemModel(.separator), edgeInsetItem(isOn: isEdgeInsetOn)],
         ))
         return explainer + [submenu]
     }
@@ -129,6 +143,16 @@ private extension CursorLockMenuText {
         let presets = [LockAreaPreset.gameWindow, .wholeDisplay] + sizes
         let items = presets.map { item($0, selected: selected) }
         return items + [MenuItemModel(.separator), item(.custom, selected: selected)]
+    }
+
+    static func edgeInsetItem(isOn: Bool) -> MenuItemModel {
+        MenuItemModel(.toggle(
+            title: Text.edgeInset,
+            subtitle: Text.edgeInsetSubtitle,
+            isOn: isOn,
+            isEnabled: true,
+            action: .feature(.cursorLock, .toggleOption(edgeInsetOptionID)),
+        ))
     }
 
     static func item(_ preset: LockAreaPreset, selected: LockAreaPreset) -> MenuItemModel {

@@ -4,4 +4,6 @@ public protocol LockAreaStore: AnyObject {
 
     func load() -> LockAreaSetting
     func save(_ setting: LockAreaSetting)
+    /// ADR-023 edge inset option; off when never set.
+    var isEdgeInsetOn: Bool { get set }
 }

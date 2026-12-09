@@ -24,6 +24,11 @@ public struct LockClamp: Equatable, Sendable {
 
     // MARK: - Public
 
+    /// The same corner rounding on another rect (radii capped to its half side).
+    public func with(rect newRect: ScreenRect) -> Self {
+        Self(rect: newRect, topRadius: topRadius, bottomRadius: bottomRadius)
+    }
+
     /// nil while `point` is inside; otherwise the nearest point inside. The only call the event-tap thread makes.
     public func correction(for point: ScreenPoint) -> ScreenPoint? {
         let inside = clamped(point)
@@ -44,6 +49,13 @@ public struct LockClamp: Equatable, Sendable {
 // MARK: - Private
 
 private extension LockClamp {
+
+    init(rect: ScreenRect, topRadius: Double, bottomRadius: Double) {
+        let cap = min(rect.width, rect.height) / 2
+        self.rect = rect
+        self.topRadius = min(topRadius, cap)
+        self.bottomRadius = min(bottomRadius, cap)
+    }
 
     func projectedOntoCorner(_ clampedPoint: ScreenPoint) -> ScreenPoint {
         let isTop = clampedPoint.y < rect.midY

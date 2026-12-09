@@ -45,6 +45,32 @@ struct CursorLockMenuTextTests {
         #expect(presentation.subtitle == "Looking for the game window")
     }
 
+    @Test("The submenu ends with the edge inset option, unchecked by default")
+    func edgeInsetRow() throws {
+        let make = { (isOn: Bool) in
+            CursorLockMenuText.presentation(
+                context: match,
+                status: .noWindow,
+                setting: .gameWindow,
+                gameDisplay: display,
+                notice: nil,
+                isEdgeInsetOn: isOn,
+            )
+        }
+
+        let off = try #require(submenuItems(make(false).options.last)?.last)
+        let on = try #require(submenuItems(make(true).options.last)?.last)
+
+        guard case let .toggle(title, _, isOn, _, action) = off.kind else {
+            Issue.record("not a toggle")
+            return
+        }
+        #expect(title == "Keep 2 pt Off Top & Shared Edges")
+        #expect(!isOn)
+        #expect(action == .feature(.cursorLock, .toggleOption(CursorLockMenuText.edgeInsetOptionID)))
+        #expect(titles([on], checkedOnly: true) == [title])
+    }
+
     @Test("Off: no rows under the toggle and the icon stays idle")
     func off() {
         let presentation = CursorLockMenuText.presentation(

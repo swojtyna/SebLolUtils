@@ -99,6 +99,22 @@ struct CursorLockFeatureTests {
         #expect(sut.status == .noWindow)
     }
 
+    @Test("Edge inset on: the clamp keeps 2 pt off the display's top edge; the option toggles from the menu")
+    func edgeInset() {
+        let ports = CursorLockPorts()
+        ports.windows.entries = [WindowEntry(pid: 42, bounds: CursorLockFixture.displayA.bounds, layer: 1000, alpha: 1)]
+        let sut = makeSUT(ports)
+        sut.launch(match)
+        let plain = ports.tap.clamp
+
+        sut.perform(.toggleOption(CursorLockMenuText.edgeInsetOptionID))
+
+        #expect(plain?.rect.minY == 0)
+        #expect(ports.store.isEdgeInsetOn)
+        #expect(ports.tap.clamp?.rect.minY == 2)
+        #expect(ports.tap.clamp?.rect.maxX == 1917)
+    }
+
     @Test("Window bounds change: the new clamp is pushed and a cursor left outside is pulled in once")
     func windowMoves() {
         let ports = CursorLockPorts()

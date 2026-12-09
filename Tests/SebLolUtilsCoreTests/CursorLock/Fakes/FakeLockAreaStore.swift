@@ -4,6 +4,7 @@ import SebLolUtilsCore
 final class FakeLockAreaStore: LockAreaStore {
 
     var stored = LockAreaSetting.gameWindow
+    var isEdgeInsetOn = false
     private(set) var saveCount = 0
 
     func load() -> LockAreaSetting {
