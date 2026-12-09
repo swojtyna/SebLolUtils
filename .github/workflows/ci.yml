@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Xcode on the runner (see .ai/research/tech.md section 6). The runner label defaults to xcode-27
+  # (macOS 27, Xcode 27.x); override it without editing this file via the repo variable MACOS_RUNNER.
+  XCODE_APP: /Applications/Xcode_27.0.app
+
+jobs:
+  check-and-bundle:
+    runs-on: ${{ vars.MACOS_RUNNER || 'xcode-27' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Select Xcode
+        run: |
+          if [ -d "$XCODE_APP" ]; then sudo xcode-select -s "$XCODE_APP"; else echo "::warning::$XCODE_APP not found, using default Xcode"; fi
+          swift --version
+
+      - name: Install SwiftLint
+        run: command -v swiftlint || brew install swiftlint
+
+      - name: Lint, build, test, 0.04 s gate
+        run: scripts/check.sh
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: build/tests*.xml
+          if-no-files-found: ignore
+
+      - name: Version
+        id: version
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=$(tr -d '[:space:]' < VERSION)-dev+${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Bundle .app
+        run: scripts/bundle.sh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD_NUMBER: ${{ github.run_number }}
+
+      - name: Upload app
+        uses: actions/upload-artifact@v4
+        with:
+          name: SebLolUtils-${{ steps.version.outputs.version }}
+          path: build/SebLolUtils.zip
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    needs: check-and-bundle
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: SebLolUtils-*
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        run: |
+          zip="SebLolUtils-${GITHUB_REF_NAME}.zip"
+          mv SebLolUtils.zip "$zip"
+          gh release create "$GITHUB_REF_NAME" "$zip" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
