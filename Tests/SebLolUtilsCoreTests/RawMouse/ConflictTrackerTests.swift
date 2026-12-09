@@ -38,7 +38,7 @@ struct ConflictTrackerTests {
 private extension ConflictTrackerTests {
 
     func entry(original: Int32) -> HeldDevice {
-        HeldDevice(registryID: 1, key: "HIDMouseAcceleration", original: original, globalAtCapture: nil, name: "M")
+        HeldDevice(registryID: 1, key: "HIDMouseAcceleration", original: original, globalAtCapture: nil)
     }
 
     func at(_ seconds: Int) -> Date {

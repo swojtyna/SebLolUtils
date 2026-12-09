@@ -174,6 +174,15 @@ struct MenuModelTests {
         )))
     }
 
+    @Test("Corrupt record notice tells the user how macOS gives the value back")
+    func corruptRecordNotice() {
+        let sut = MenuModel(state: AppState(recoveryNotice: .corruptRecordMovedAside))
+
+        #expect(sut.items[1] == MenuItemModel(.info(
+            title: "Saved pointer settings were unreadable · replug the mouse or move the Tracking speed slider",
+        )))
+    }
+
     @Test("Login item awaiting approval: warning opens Login Items, toggle unchecked with subtitle")
     func loginItemApproval() {
         let sut = MenuModel(state: AppState(loginItemStatus: .requiresApproval))

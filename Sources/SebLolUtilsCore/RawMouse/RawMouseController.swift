@@ -38,6 +38,8 @@ public final class RawMouseController {
     private var backoff = WriteRetryBackoff()
     private var lastHoldFailed = false
     private var blocksTermination = false
+    /// Display names from the latest scan, for the conflict status only (never persisted).
+    private var deviceNames: [PointerDeviceID: String] = [:]
 
     // MARK: - Lifecycle
 
@@ -152,6 +154,7 @@ private extension RawMouseController {
             isSuspended = false
         }
         let present = env.devices.currentDevices()
+        present.forEach { deviceNames[$0.id] = $0.name }
         dropGone(present: Set(present.map(\.id)))
         if isDesired {
             hold(present)
@@ -380,7 +383,7 @@ private extension RawMouseController {
         }
         if let entry = conflicts.firstConflicted(in: held) {
             let apps = KnownBundleIDs.suspectedPointerTools(running: env.system.runningBundleIDs())
-            return .conflict(deviceName: entry.name, suspectedApps: apps)
+            return .conflict(deviceName: deviceNames[entry.deviceID] ?? "the mouse", suspectedApps: apps)
         }
         return .active(deviceCount: held.count)
     }
@@ -433,7 +436,6 @@ private extension RawMouseController {
             key: device.accelerationKey,
             original: original,
             globalAtCapture: env.devices.systemAcceleration(),
-            name: device.name,
             vendorID: device.vendorID,
             productID: device.productID,
         )

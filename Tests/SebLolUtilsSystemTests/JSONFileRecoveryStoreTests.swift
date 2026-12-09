@@ -42,6 +42,33 @@ struct JSONFileRecoveryStoreTests {
         #expect(json.contains("\"bootSessionID\" : \"boot-A\""))
         #expect(json.contains("\"updatedAt\" : \"2026-12-09T15:10:00Z\""))
         #expect(json.contains("\"registryID\" : 4294971685"))
+        #expect(!json.contains("\"name\""))
+        cleanUp()
+    }
+
+    @Test("Save makes the file readable by the user only (0600)")
+    func ownerOnly() throws {
+        let sut = makeSUT()
+
+        try sut.save(Self.record())
+
+        let attributes = try FileManager.default.attributesOfItem(atPath: sut.fileURL.path)
+        #expect((attributes[.posixPermissions] as? NSNumber)?.intValue == 0o600)
+        cleanUp()
+    }
+
+    @Test("Moving a corrupt record aside keeps only the newest corrupt copy")
+    func keepsNewestCorruptCopy() throws {
+        let sut = makeSUT()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let older = directory.appendingPathComponent("raw-mouse-recovery.json.corrupt-1700000000")
+        try Data("old".utf8).write(to: older)
+        try Data("{not json".utf8).write(to: sut.fileURL)
+
+        try sut.moveCorruptAside()
+
+        let names = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        #expect(names == ["raw-mouse-recovery.json.corrupt-1796829000"])
         cleanUp()
     }
 
@@ -117,7 +144,6 @@ private extension JSONFileRecoveryStoreTests {
                     key: "HIDMouseAcceleration",
                     original: 98304,
                     globalAtCapture: 98304,
-                    name: "Mouse",
                     vendorID: 5426,
                     productID: 153,
                 ),

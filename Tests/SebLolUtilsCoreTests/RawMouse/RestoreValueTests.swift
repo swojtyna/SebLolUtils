@@ -50,7 +50,6 @@ struct RestoreValueTests {
             key: "HIDMouseAcceleration",
             original: row.original,
             globalAtCapture: row.global,
-            name: "Mouse 1",
         )
 
         #expect(restoreValue(for: entry, system: row.system) == row.expected)

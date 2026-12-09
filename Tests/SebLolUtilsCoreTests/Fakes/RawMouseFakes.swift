@@ -69,7 +69,6 @@ final class RawMouseFakes {
             key: device.accelerationKey,
             original: original,
             globalAtCapture: global,
-            name: device.name,
         )
     }
 
