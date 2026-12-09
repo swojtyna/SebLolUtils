@@ -210,7 +210,7 @@ private extension RawMouseController {
                 held[index] = before
                 persist()
             }
-            env.logger?.log(.info, "Raw Mouse: another writer keeps changing a device; stopped rewriting it")
+            env.logger.log(.info, "Raw Mouse: another writer keeps changing a device; stopped rewriting it")
             return true
         }
         held[index].original = current
@@ -241,7 +241,7 @@ private extension RawMouseController {
         if env.devices.setAcceleration(Self.rawValue, of: id) {
             return true
         }
-        env.logger?.log(.error, "Raw Mouse: writing -1 failed")
+        env.logger.log(.error, "Raw Mouse: writing -1 failed")
         let current = env.devices.acceleration(of: id)
         if current == Self.rawValue {
             return true
@@ -287,11 +287,11 @@ private extension RawMouseController {
             return true
         }
         guard let value = restoreValue(for: entry, system: env.devices.systemAcceleration()) else {
-            env.logger?.log(.error, "Raw Mouse: no safe value to restore; leaving the device alone")
+            env.logger.log(.error, "Raw Mouse: no safe value to restore; leaving the device alone")
             return true
         }
         guard env.devices.setAcceleration(value, of: id) else {
-            env.logger?.log(.error, "Raw Mouse: restore write failed; will retry")
+            env.logger.log(.error, "Raw Mouse: restore write failed; will retry")
             return false
         }
         return true
@@ -369,7 +369,7 @@ private extension RawMouseController {
             try operation()
             return true
         } catch {
-            env.logger?.log(.error, "Raw Mouse: could not \(what)")
+            env.logger.log(.error, "Raw Mouse: could not \(what)")
             return false
         }
     }
