@@ -40,6 +40,11 @@ struct SystemShortcutsApplyTests {
         arguments: [
             ShortcutContexts.lobby,
             ShortcutContexts.gameInBackground,
+            FeatureContext(
+                league: LeagueState(match: .background, isClientOpen: true),
+                policy: .whileRunning,
+                isEnabled: true,
+            ),
             ShortcutContexts.afterMatch,
             FeatureContext(league: ShortcutContexts.match, isEnabled: false),
         ],

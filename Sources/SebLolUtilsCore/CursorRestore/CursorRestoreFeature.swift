@@ -90,7 +90,7 @@ private extension CursorRestoreFeature {
 
     /// Only the frontmost match counts, whatever the activation policy: a key must never go to another app.
     var shouldWatch: Bool {
-        context.isDesired && context.league.match == .frontmost && !tracker.hasGivenUp
+        context.isDesiredWhileFrontmost && !tracker.hasGivenUp
     }
 
     func startWatching() {

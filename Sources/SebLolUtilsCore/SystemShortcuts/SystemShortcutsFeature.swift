@@ -124,7 +124,7 @@ private extension SystemShortcutsFeature {
 
     /// Hot keys the context and the checked groups want off now.
     var wanted: Set<Int> {
-        guard context.isDesired else {
+        guard context.isDesiredWhileFrontmost else {
             return []
         }
         let hotKeys = ShortcutGroup.allCases.filter(env.groups.isBlocked).flatMap(\.hotKeys)
