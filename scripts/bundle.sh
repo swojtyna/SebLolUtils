@@ -111,11 +111,24 @@ SebLolUtils: first launch
    Or, in Terminal:
      xattr -dr com.apple.quarantine /Applications/SebLolUtils.app
 
-3. Look for the mouse icon in the menu bar. No icon?
+3. A welcome window lists the options. Then look for the mouse icon in the menu bar. No icon?
    - macOS 26 and later: System Settings > Menu Bar, turn SebLolUtils on.
    - A menu bar manager (Ice, Bartender) may hide it; the app still works.
+   - Opening the app again while it runs shows the welcome window again.
 
-4. Click the icon and turn on "Raw Mouse in Game". It is off until you turn it on.
+4. Click the icon and turn on the options you want. Every option is off until you turn it on,
+   and quitting the app puts back everything it changed.
+
+5. Permissions: macOS asks only when you turn on an option that needs one.
+   - Cursor Lock: Input Monitoring (to see where the pointer moves; it never reads typing).
+   - Restore League Cursor (Experimental): Accessibility (to send its one "A" key press).
+   - All other options: no permission.
+   Allow it in System Settings > Privacy & Security, or click the "Allow ..." row in the menu.
+   After an update macOS may forget these grants (the app is ad-hoc signed): if the "Allow ..."
+   row comes back, remove SebLolUtils from that list with "-" and allow it again.
+
+6. Restore League Cursor sends a fake key press to the game. Riot's anti-cheat stance on that is
+   unknown; read the warning before you turn it on.
 
 More: https://github.com/swojtyna/SebLolUtils
 README
