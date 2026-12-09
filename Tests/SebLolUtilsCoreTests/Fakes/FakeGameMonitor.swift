@@ -2,14 +2,19 @@ import SebLolUtilsCore
 
 final class FakeGameMonitor: GameMonitor {
 
-    private(set) var state: GameState
-    var onChange: ((GameState) -> Void)?
+    private(set) var state: LeagueState
+    var onChange: ((LeagueState) -> Void)?
 
-    init(state: GameState = .notRunning) {
-        self.state = state
+    init(state: GameState = .notRunning, isClientOpen: Bool = false) {
+        self.state = LeagueState(match: state, isClientOpen: isClientOpen)
     }
 
-    func send(_ newState: GameState) {
+    /// Changes only the match client, keeping the lobby flag.
+    func send(_ match: GameState) {
+        send(LeagueState(match: match, isClientOpen: state.isClientOpen))
+    }
+
+    func send(_ newState: LeagueState) {
         state = newState
         onChange?(newState)
     }

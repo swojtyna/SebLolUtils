@@ -53,7 +53,7 @@ struct SmallFakesTests {
     func forwarding() {
         let game = FakeGameMonitor()
         let system = FakeSystemEvents()
-        var states: [GameState] = []
+        var states: [LeagueState] = []
         var events: [SystemEvent] = []
         game.onChange = { states.append($0) }
         system.onEvent = { events.append($0) }
@@ -61,8 +61,8 @@ struct SmallFakesTests {
         game.send(.frontmost)
         system.emit(.willSleep)
 
-        #expect(states == [.frontmost])
-        #expect(game.state == .frontmost)
+        #expect(states == [LeagueState(match: .frontmost, isClientOpen: false)])
+        #expect(game.state.match == .frontmost)
         #expect(events == [.willSleep])
     }
 

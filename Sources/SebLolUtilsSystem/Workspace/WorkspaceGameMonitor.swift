@@ -1,30 +1,23 @@
 import AppKit
 import SebLolUtilsCore
 
-/// `GameMonitor` for one bundle id from `NSWorkspace` launch/terminate/activate notifications. The state is
+/// `GameMonitor` for League from `NSWorkspace` launch/terminate/activate notifications. The state is
 /// recomputed from the whole process list on every event (and on wake), so it follows the process list, not
 /// launch/terminate counts: two instances of the game behave correctly. Only public process metadata is read.
 public final class WorkspaceGameMonitor: NSObject, GameMonitor {
 
     // MARK: - Properties
 
-    public static let leagueGameClientBundleID = "com.riotgames.LeagueofLegends.GameClient"
-
-    public var onChange: ((GameState) -> Void)?
-    public private(set) var state: GameState = .notRunning
-    private let gameBundleID: String
+    public var onChange: ((LeagueState) -> Void)?
+    public private(set) var state = LeagueState(match: .notRunning, isClientOpen: false)
     private let workspace: NSWorkspace
 
     // MARK: - Lifecycle
 
-    public init(
-        gameBundleID: String = WorkspaceGameMonitor.leagueGameClientBundleID,
-        workspace: NSWorkspace = .shared,
-    ) {
-        self.gameBundleID = gameBundleID
+    public init(workspace: NSWorkspace = .shared) {
         self.workspace = workspace
         super.init()
-        state = makeSnapshot(excluding: nil).gameState(of: gameBundleID)
+        state = LeagueState(snapshot: makeSnapshot(excluding: nil))
         observe()
     }
 }
@@ -57,7 +50,7 @@ private extension WorkspaceGameMonitor {
         default:
             makeSnapshot(excluding: nil)
         }
-        let newState = snapshot.gameState(of: gameBundleID)
+        let newState = LeagueState(snapshot: snapshot)
         guard newState != state else { return }
         state = newState
         onChange?(newState)
@@ -73,7 +66,7 @@ private extension WorkspaceGameMonitor {
             app.isTerminated || app.processIdentifier == terminatedPID ? nil : app.bundleIdentifier
         }
         return RunningAppsSnapshot(
-            runningBundleIDs: Set(alive.compactMap(\.bundleIdentifier)),
+            runningBundleIDs: alive.compactMap(\.bundleIdentifier),
             frontmostBundleID: frontmost,
         )
     }

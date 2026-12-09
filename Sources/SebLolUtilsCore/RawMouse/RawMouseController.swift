@@ -99,7 +99,7 @@ public final class RawMouseController {
 private extension RawMouseController {
 
     var isGameActive: Bool {
-        env.game.state.isActive(under: policy)
+        env.game.state.match.isActive(under: policy)
     }
 
     var isDesired: Bool {
