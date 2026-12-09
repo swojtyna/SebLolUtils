@@ -5,6 +5,7 @@ public enum SystemShortcutsMenuText {
     public static let descriptor = FeatureDescriptor(
         id: .systemShortcuts,
         title: "Block System Shortcuts",
+        group: .stopInterrupting,
         offSubtitle: Text.offSubtitle,
     )
 
@@ -35,11 +36,11 @@ private extension SystemShortcutsMenuText {
 
         static let offSubtitle = "Mission Control, Spotlight and more"
         static let submenu = "Shortcuts to Block"
-        static let restoredAfterCrash = "✓ Restored system shortcuts after SebLolUtils quit unexpectedly"
-        static let corruptRecord = "Saved shortcut settings were unreadable · log out and back in to reset them"
-        static let applyFailed = "⚠︎ Couldn't block some system shortcuts · Try Again"
+        static let restoredAfterCrash = "✓ Restored system shortcuts after a crash"
+        static let corruptRecord = "Saved shortcuts unreadable · log out to reset"
+        static let applyFailed = "⚠︎ Block System Shortcuts failed · Try Again"
         static let restorePending = "⚠︎ System shortcuts not restored · Restore Now"
-        static let conflict = "⚠︎ Another app keeps turning shortcuts back on · Try Again"
+        static let conflict = "⚠︎ Another app re-enables shortcuts · Try Again"
     }
 
     static func groupsSubmenu(_ blocked: Set<ShortcutGroup>) -> MenuItemModel {
@@ -100,11 +101,11 @@ private extension SystemShortcutsMenuText {
         case .restorePending:
             return "Restore pending"
         case .applyFailed:
-            return "Failed – some shortcuts still work"
+            return "Failed · some shortcuts still work"
         case .conflict(let count):
             return "\(count) turned back on by another app"
         case .active:
-            return "Shortcuts blocked · restored when the match ends"
+            return "Blocked · back when the match ends"
         case .idle:
             break
         }

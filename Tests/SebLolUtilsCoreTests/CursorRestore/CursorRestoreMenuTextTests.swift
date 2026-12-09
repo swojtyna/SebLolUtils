@@ -11,7 +11,7 @@ struct CursorRestoreMenuTextTests {
     func offIsShort() {
         let sut = CursorRestoreMenuText.presentation(isEnabled: false, status: .idle, league: noGame)
 
-        #expect(sut.subtitle == "Experimental · presses A when the cursor resets")
+        #expect(sut.subtitle == "Presses A when the League cursor breaks")
         #expect(sut.options.isEmpty)
         #expect(sut.activity == .idle)
     }
@@ -31,7 +31,7 @@ struct CursorRestoreMenuTextTests {
     func watching() {
         let sut = CursorRestoreMenuText.presentation(isEnabled: true, status: .watching, league: inMatch)
 
-        #expect(sut.subtitle == "Watching the cursor · presses A when it turns into the arrow")
+        #expect(sut.subtitle == "Watching · presses A if the arrow appears")
         #expect(sut.options.isEmpty)
         #expect(sut.activity == .idle)
     }
@@ -41,7 +41,7 @@ struct CursorRestoreMenuTextTests {
         let sut = CursorRestoreMenuText.presentation(isEnabled: true, status: .stopped, league: inMatch)
 
         let retry = MenuItemModel(.warning(
-            title: "⚠︎ Cursor Restore stopped after 3 tries · Try Again",
+            title: "⚠︎ Restore League Cursor stopped · Try Again",
             action: .feature(.cursorRestore, .retry),
         ))
         #expect(sut.warnings == [retry])
@@ -54,7 +54,7 @@ struct CursorRestoreMenuTextTests {
         let background = LeagueState(match: .background, isClientOpen: true)
 
         #expect(CursorRestoreMenuText.presentation(isEnabled: true, status: .idle, league: lobby).subtitle
-            == "Works when the match starts")
+            == "Applies when the match starts")
         #expect(CursorRestoreMenuText.presentation(isEnabled: true, status: .idle, league: background).subtitle
             == "Paused while the game is in the background")
     }

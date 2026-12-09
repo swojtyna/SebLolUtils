@@ -23,7 +23,8 @@ public final class AppController {
 
     // MARK: - Public
 
-    /// Feature launch recovery runs before anything else can write; then the login item is reconciled.
+    /// Feature launch recovery runs before anything else can write; then the login item is reconciled; then the
+    /// welcome window on the very first launch.
     public func launch() {
         guard !isLaunched else {
             return
@@ -35,6 +36,12 @@ public final class AppController {
             run(command)
         }
         refresh()
+        showWelcomeIfNeeded(.launch)
+    }
+
+    /// The user opened the app again while this copy runs (the second copy told us and quit).
+    public func reopened() {
+        showWelcomeIfNeeded(.reopened)
     }
 
     public func perform(_ action: MenuAction) {
@@ -120,6 +127,14 @@ private extension AppController {
         }
         env.settings.setConfirmed(id)
         return true
+    }
+
+    func showWelcomeIfNeeded(_ trigger: WelcomeTrigger) {
+        guard WelcomePolicy.shouldShow(trigger, hasSeenWelcome: env.settings.hasSeenWelcome) else {
+            return
+        }
+        env.settings.hasSeenWelcome = true
+        env.shell.showWelcome(.standard)
     }
 
     func toggleLaunchAtLogin() {

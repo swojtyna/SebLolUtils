@@ -5,6 +5,7 @@ public enum CursorRestoreMenuText {
     public static let descriptor = FeatureDescriptor(
         id: .cursorRestore,
         title: "Restore League Cursor",
+        group: .experimental,
         offSubtitle: nil,
         permissions: [.accessibility],
         enableConfirmation: EnableConfirmation(
@@ -37,7 +38,7 @@ private extension CursorRestoreMenuText {
 
     enum Text {
 
-        static let explainer = "Experimental · presses A when the cursor resets"
+        static let explainer = "Presses A when the League cursor breaks"
         static let alertMessage = """
             Experimental. When the League cursor turns into the Mac arrow over the game window, this app sends \
             one fake "A" key press to the game to bring it back. Riot's anti-cheat stance on that is unknown: \
@@ -47,11 +48,11 @@ private extension CursorRestoreMenuText {
             does whatever that key does in your setup. Your next left click becomes attack-move, and the press \
             may type "a" if chat is open.
             """
-        static let watching = "Watching the cursor · presses A when it turns into the arrow"
-        static let stopped = "Stopped · pressing A didn't bring the League cursor back"
-        static let stoppedWarning = "⚠︎ Cursor Restore stopped after 3 tries · Try Again"
+        static let watching = "Watching · presses A if the arrow appears"
+        static let stopped = "Stopped · A didn't fix the cursor"
+        static let stoppedWarning = "⚠︎ Restore League Cursor stopped · Try Again"
         static let background = "Paused while the game is in the background"
-        static let lobby = "Works when the match starts"
+        static let lobby = "Applies when the match starts"
     }
 
     static func warnings(_ status: CursorRestoreStatus) -> [MenuItemModel] {

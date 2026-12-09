@@ -22,14 +22,14 @@ struct HotCornersMenuTextTests {
     }
 
     nonisolated static let subtitleRows: [SubtitleRow] = [
-        SubtitleRow(false, .off, .notRunning, "Off while League is running · Dock restarts once"),
+        SubtitleRow(false, .off, .notRunning, "Off for the whole League session"),
         SubtitleRow(false, .off, .frontmost, "Off · your Hot Corners are untouched"),
         SubtitleRow(true, .waitingForGame, .notRunning, "Turns them off when League opens"),
         SubtitleRow(true, .active(count: 2), .background, "Hot Corners off · back when League quits"),
         SubtitleRow(true, .active(count: 0), .frontmost, "No Hot Corners set"),
-        SubtitleRow(true, .paused, .frontmost, "Restored · off again next time League starts"),
+        SubtitleRow(true, .paused, .frontmost, "Restored · off again next League session"),
         SubtitleRow(true, .managed, .frontmost, "Managed by your organization · not changed"),
-        SubtitleRow(true, .applyFailed, .frontmost, "Failed – your Hot Corners are unchanged"),
+        SubtitleRow(true, .applyFailed, .frontmost, "Failed · your Hot Corners are unchanged"),
         SubtitleRow(true, .restorePending, .notRunning, "Restore pending"),
         SubtitleRow(true, .applyDeferred, .frontmost, "Turns them off after this match"),
         SubtitleRow(false, .restoreDeferred(count: 1), .frontmost, "Restores them after this match"),
@@ -57,7 +57,7 @@ struct HotCornersMenuTextTests {
         let pending = present(.restorePending)
 
         #expect(failed.warnings.map(\.kind) == [
-            .warning(title: "⚠︎ Couldn't turn off Hot Corners · Try Again", action: .feature(.hotCorners, .retry)),
+            .warning(title: "⚠︎ Disable Hot Corners failed · Try Again", action: .feature(.hotCorners, .retry)),
         ])
         #expect(pending.warnings.map(\.kind) == [
             .warning(title: "⚠︎ Hot Corners not restored · Restore Now", action: .feature(.hotCorners, .restoreNow)),
@@ -86,7 +86,7 @@ struct HotCornersMenuTextTests {
             league: LeagueState(match: .notRunning, isClientOpen: false),
         )
 
-        #expect(restored.notice == "✓ Restored Hot Corners after SebLolUtils quit unexpectedly")
+        #expect(restored.notice == "✓ Restored Hot Corners after a crash")
     }
 
     // MARK: - Helpers

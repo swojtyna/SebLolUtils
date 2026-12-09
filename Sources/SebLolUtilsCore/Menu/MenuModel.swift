@@ -1,6 +1,7 @@
 /// The whole menu as data, a pure function of `AppState` (menu-ux.md §3, §4). The view layer only renders it.
-/// Order: status line, one-time notices, warnings (worded as the fix: permissions, feature failures, login item), the
-/// "During a match" section with one toggle per feature, footer. Generic over `state.features`: no feature names in here.
+/// Order: status line, one-time notices, warnings (worded as the fix: permissions, feature failures, login item), one
+/// titled section per `FeatureGroup` that has features (one toggle each, in registration order), footer. Generic over
+/// `state.features`: no feature names in here.
 public struct MenuModel: Equatable, Sendable {
 
     public let items: [MenuItemModel]
@@ -21,7 +22,6 @@ private extension MenuModel {
         static let noGame = "No game running"
         static let lobby = "League client open"
         static let inMatch = "In match"
-        static let featuresHeader = "During a match"
         static let loginApproval = "⚠︎ Allow SebLolUtils in Login Items…"
         static let loginFailed = "⚠︎ Couldn't change Launch at Login · Open Login Items…"
         static let launchAtLogin = "Launch at Login"
@@ -100,13 +100,16 @@ private extension MenuModel {
         return []
     }
 
-    /// Only registered features; nothing at all while none is registered.
+    /// Only registered features, one section per group in `FeatureGroup.allCases` order; empty groups are left out.
     static func featureSection(_ state: AppState) -> [MenuItemModel] {
-        guard !state.features.isEmpty else {
-            return []
+        FeatureGroup.allCases.flatMap { group -> [MenuItemModel] in
+            let members = state.features.filter { $0.descriptor.group == group }
+            guard !members.isEmpty else {
+                return []
+            }
+            let rows = members.flatMap { featureRows($0, league: state.league) }
+            return [MenuItemModel(.sectionHeader(title: group.title))] + rows + [separator]
         }
-        let rows = state.features.flatMap { featureRows($0, league: state.league) }
-        return [MenuItemModel(.sectionHeader(title: Text.featuresHeader))] + rows + [separator]
     }
 
     static func featureRows(_ row: FeatureRowState, league: LeagueState) -> [MenuItemModel] {

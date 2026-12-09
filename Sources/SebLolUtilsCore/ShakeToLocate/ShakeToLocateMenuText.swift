@@ -5,6 +5,7 @@ public enum ShakeToLocateMenuText {
     public static let descriptor = FeatureDescriptor(
         id: .shakeToLocate,
         title: "Disable Shake to Locate",
+        group: .stopInterrupting,
         offSubtitle: "Stops the cursor growing when shaken",
     )
 
@@ -33,16 +34,15 @@ private extension ShakeToLocateMenuText {
     enum Text {
 
         static let unavailable = "Not available on this version of macOS"
-        static let restoredAfterCrash = "✓ Restored Shake to Locate after SebLolUtils quit unexpectedly"
-        static let restoredAtNextLogin = "✓ Turned Shake to Locate back on · takes effect after you log out"
-        static let corruptRecord = "Saved Shake to Locate setting was unreadable · "
-            + "check System Settings → Accessibility → Display"
-        static let staleRecord = "Shake to Locate was left off over a week ago · not changed, check System Settings"
-        static let applyFailed = "⚠︎ Couldn't turn off Shake to Locate · Try Again"
+        static let restoredAfterCrash = "✓ Restored Shake to Locate after a crash"
+        static let restoredAtNextLogin = "✓ Shake to Locate back on after you log out"
+        static let corruptRecord = "Saved Shake to Locate unreadable · check Settings"
+        static let staleRecord = "Shake to Locate off for a week · left as is"
+        static let applyFailed = "⚠︎ Disable Shake to Locate failed · Try Again"
         static let restorePending = "⚠︎ Shake to Locate not restored · Restore Now"
-        static let restoreNow = "Turn Shake to Locate Back On Now"
+        static let restoreNow = "Restore Shake to Locate Now"
         static let copyDiagnostics = "Copy Diagnostic Info"
-        static let noJournal = "⚠︎ Can't save restore data (Application Support) · Copy Diagnostic Info"
+        static let noJournal = "⚠︎ Can't save restore data · Copy Diagnostic Info"
     }
 
     static func noticeText(_ notice: SystemSettingNotice?) -> String? {
@@ -114,17 +114,17 @@ private extension ShakeToLocateMenuText {
     static func fixedSubtitle(_ status: ShakeToLocateStatus) -> String? {
         switch status {
         case .active:
-            "Shake to locate off · restores when the match ends"
+            "Shake off · back when the match ends"
         case .alreadyOff:
             "Already off in System Settings"
         case .unrecognizedSetting:
             "Left alone · unusual value in preferences"
         case .applyFailed:
-            "Failed – your settings are unchanged"
+            "Failed · your setting is unchanged"
         case .restorePending:
             "Restore pending"
         case .noJournal:
-            "Off · nowhere to save your setting for restore"
+            "Off · can't save your setting to restore"
         case .idle, .unavailable:
             nil
         }

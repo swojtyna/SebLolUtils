@@ -1,10 +1,11 @@
 /// Raw Mouse in the menu: subtitle, warnings, notice, Option alternate and icon activity, as a pure function of its
-/// status (menu-ux.md §3). Texts moved verbatim from v0.1's `MenuModel`.
+/// status (menu-ux.md §3). Subtitles stay within ~45 characters and use "·" (R2 F3b).
 public enum RawMouseMenuText {
 
     public static let descriptor = FeatureDescriptor(
         id: .rawMouse,
         title: "Raw Mouse in Game",
+        group: .mouse,
         offSubtitle: Text.offSubtitle,
     )
 
@@ -32,13 +33,12 @@ private extension RawMouseMenuText {
 
     enum Text {
 
-        static let offSubtitle = "Turns off acceleration during a match, restores it after"
-        static let restoredAfterCrash = "✓ Restored pointer settings after SebLolUtils quit unexpectedly"
-        static let corruptRecord = "Saved pointer settings were unreadable · "
-            + "replug the mouse or move the Tracking speed slider"
-        static let writeFailed = "⚠︎ Raw Mouse couldn't turn off acceleration · Try Again"
-        static let restorePending = "⚠︎ Pointer settings not restored · Restore Now"
-        static let restoreNow = "Restore Pointer Settings Now"
+        static let offSubtitle = "No acceleration in a match · restored after"
+        static let restoredAfterCrash = "✓ Restored mouse acceleration after a crash"
+        static let corruptRecord = "Saved mouse settings unreadable · replug the mouse"
+        static let writeFailed = "⚠︎ Raw Mouse in Game failed · Try Again"
+        static let restorePending = "⚠︎ Mouse acceleration not restored · Restore Now"
+        static let restoreNow = "Restore Mouse Acceleration Now"
         static let copyDiagnostics = "Copy Diagnostic Info"
     }
 
@@ -101,11 +101,11 @@ private extension RawMouseMenuText {
         }
         switch status {
         case .active(let count):
-            return count > 0 ? "Acceleration off · restores when the match ends" : "No mouse with acceleration found"
+            return count > 0 ? "Acceleration off · back when the match ends" : "No mouse with acceleration found"
         case .writeFailed:
-            return "Failed – your settings are unchanged"
+            return "Failed · your settings are unchanged"
         case .conflict:
-            return "Paused – another app is changing the mouse"
+            return "Paused · another app is changing the mouse"
         case .restorePending:
             return "Restore pending"
         case .off, .waitingForGame:

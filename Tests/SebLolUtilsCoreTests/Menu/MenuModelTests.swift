@@ -14,15 +14,15 @@ struct MenuModelTests {
         (.restorePending, .error),
     ]
 
-    @Test("A. No game, feature off: status, the During a match section with the toggle, footer, nothing else")
+    @Test("A. No game, feature off: status, the Mouse section with the toggle, footer, nothing else")
     func stateA() {
         let sut = MenuModel(state: rawMouseState())
 
         #expect(sut.items == [
             MenuItemModel(.statusLine(title: "No game running", showsGameIcon: false)),
             MenuItemModel(.separator),
-            MenuItemModel(.sectionHeader(title: "During a match")),
-            rawMouseToggle(subtitle: "Turns off acceleration during a match, restores it after", isOn: false),
+            MenuItemModel(.sectionHeader(title: "Mouse")),
+            rawMouseToggle(subtitle: "No acceleration in a match · restored after", isOn: false),
             MenuItemModel(.separator),
         ] + footer(loginOn: false))
         #expect(sut.icon == .idle)
@@ -42,8 +42,8 @@ struct MenuModelTests {
         #expect(sut.items == [
             MenuItemModel(.statusLine(title: "In match", showsGameIcon: true)),
             MenuItemModel(.separator),
-            MenuItemModel(.sectionHeader(title: "During a match")),
-            rawMouseToggle(subtitle: "Acceleration off · restores when the match ends", isOn: true),
+            MenuItemModel(.sectionHeader(title: "Mouse")),
+            rawMouseToggle(subtitle: "Acceleration off · back when the match ends", isOn: true),
             restoreNowAlternate,
             MenuItemModel(.separator),
         ] + footer(loginOn: true))
@@ -72,7 +72,7 @@ struct MenuModelTests {
 
         #expect(Array(sut.items[2 ... 4]) == [
             MenuItemModel(.warning(
-                title: "⚠︎ Raw Mouse couldn't turn off acceleration · Try Again",
+                title: "⚠︎ Raw Mouse in Game failed · Try Again",
                 action: .feature(.rawMouse, .retry),
             )),
             MenuItemModel(
@@ -81,8 +81,8 @@ struct MenuModelTests {
             ),
             MenuItemModel(.separator),
         ])
-        #expect(sut.items[5] == MenuItemModel(.sectionHeader(title: "During a match")))
-        #expect(sut.items[6] == rawMouseToggle(subtitle: "Failed – your settings are unchanged", isOn: true))
+        #expect(sut.items[5] == MenuItemModel(.sectionHeader(title: "Mouse")))
+        #expect(sut.items[6] == rawMouseToggle(subtitle: "Failed · your settings are unchanged", isOn: true))
     }
 
     @Test("Restore pending: Restore Now warning above a still-checked toggle")
@@ -90,7 +90,7 @@ struct MenuModelTests {
         let sut = MenuModel(state: rawMouseState(isRawMouseEnabled: true, rawMouseStatus: .restorePending))
 
         #expect(sut.items[2] == MenuItemModel(.warning(
-            title: "⚠︎ Pointer settings not restored · Restore Now",
+            title: "⚠︎ Mouse acceleration not restored · Restore Now",
             action: .feature(.rawMouse, .restoreNow),
         )))
         #expect(sut.items[5] == rawMouseToggle(subtitle: "Restore pending", isOn: true))
@@ -113,7 +113,7 @@ struct MenuModelTests {
         let sut = MenuModel(state: rawMouseState(recoveryNotice: .restoredAfterCrash))
 
         #expect(sut.items[1] == MenuItemModel(.info(
-            title: "✓ Restored pointer settings after SebLolUtils quit unexpectedly",
+            title: "✓ Restored mouse acceleration after a crash",
         )))
     }
 
@@ -122,7 +122,7 @@ struct MenuModelTests {
         let sut = MenuModel(state: rawMouseState(recoveryNotice: .corruptRecordMovedAside))
 
         #expect(sut.items[1] == MenuItemModel(.info(
-            title: "Saved pointer settings were unreadable · replug the mouse or move the Tracking speed slider",
+            title: "Saved mouse settings unreadable · replug the mouse",
         )))
     }
 
@@ -162,7 +162,7 @@ private extension MenuModelTests {
     var restoreNowAlternate: MenuItemModel {
         let action = MenuAction.feature(.rawMouse, .restoreNow)
         return MenuItemModel(
-            .standard(title: "Restore Pointer Settings Now", action: action, keyEquivalent: nil),
+            .standard(title: "Restore Mouse Acceleration Now", action: action, keyEquivalent: nil),
             isAlternate: true,
         )
     }

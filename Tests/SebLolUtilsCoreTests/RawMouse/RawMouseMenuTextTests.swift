@@ -32,8 +32,8 @@ struct RawMouseMenuTextTests {
         }
     }
 
-    nonisolated static let explainer = "Turns off acceleration during a match, restores it after"
-    nonisolated static let holding = "Acceleration off · restores when the match ends"
+    nonisolated static let explainer = "No acceleration in a match · restored after"
+    nonisolated static let holding = "Acceleration off · back when the match ends"
     nonisolated static let background = "Paused while the game is in the background"
     nonisolated static let conflictStatus = RawMouseStatus.conflict(deviceName: "M", suspectedApps: [])
 
@@ -46,8 +46,8 @@ struct RawMouseMenuTextTests {
         SubtitleRow("no mouse", true, .active(deviceCount: 0), .frontmost, false, "No mouse with acceleration found"),
         SubtitleRow("background", true, .waitingForGame, .background, true, background),
         SubtitleRow("frontmost, released", true, .waitingForGame, .frontmost, false, "Paused until the match ends"),
-        SubtitleRow("F write failed", true, .writeFailed, .frontmost, false, "Failed – your settings are unchanged"),
-        SubtitleRow("conflict", true, conflictStatus, .frontmost, false, "Paused – another app is changing the mouse"),
+        SubtitleRow("F write failed", true, .writeFailed, .frontmost, false, "Failed · your settings are unchanged"),
+        SubtitleRow("conflict", true, conflictStatus, .frontmost, false, "Paused · another app is changing the mouse"),
         SubtitleRow("restore pending", true, .restorePending, .notRunning, false, "Restore pending"),
     ]
 
@@ -81,7 +81,7 @@ struct RawMouseMenuTextTests {
     func restoreNowAlternate() {
         #expect(presentation(.active(deviceCount: 1)).alternate == MenuItemModel(
             .standard(
-                title: "Restore Pointer Settings Now",
+                title: "Restore Mouse Acceleration Now",
                 action: .feature(.rawMouse, .restoreNow),
                 keyEquivalent: nil,
             ),
@@ -96,9 +96,8 @@ struct RawMouseMenuTextTests {
         let restored = presentation(.off, notice: .restoredAfterCrash).notice
         let corrupt = presentation(.off, notice: .corruptRecordMovedAside).notice
 
-        #expect(restored == "✓ Restored pointer settings after SebLolUtils quit unexpectedly")
-        #expect(corrupt == "Saved pointer settings were unreadable · "
-            + "replug the mouse or move the Tracking speed slider")
+        #expect(restored == "✓ Restored mouse acceleration after a crash")
+        #expect(corrupt == "Saved mouse settings unreadable · replug the mouse")
         #expect(presentation(.off).notice == nil)
     }
 }

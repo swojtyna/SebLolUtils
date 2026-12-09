@@ -1,7 +1,8 @@
 import AppKit
 
 /// Owns the model for the whole process and connects the termination paths to `AppModel.shutdown()`.
-/// A second copy of the app exits in `init`, before the model (and any adapter) exists.
+/// A second copy of the app exits in `init`, before the model (and any adapter) exists, after asking the first copy
+/// to show its welcome window.
 final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Properties
@@ -12,7 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Lifecycle
 
     override init() {
-        SingleInstanceGuard.exitIfAnotherCopyRuns()
+        SingleInstanceGuard.exitIfAnotherCopyRuns(bundleID: AppModel.bundleID)
         super.init()
     }
 

@@ -1,4 +1,5 @@
-// Dev-only: renders the menu for representative states and the menu bar icons into PNGs for the README.
+// Dev-only: renders the menu for representative states, the welcome window and the menu bar icons into PNGs for the
+// README.
 // Not part of SebLolUtils.app. Usage: swift run MenuPreviews [output directory, default docs/images]
 import Foundation
 
@@ -15,3 +16,7 @@ for scenario in PreviewScenario.all {
 let iconsURL = directory.appendingPathComponent("menu-bar-icons.png")
 try PNGWriter.write(IconSheetView(), to: iconsURL)
 FileHandle.standardOutput.write(Data("wrote \(iconsURL.path)\n".utf8))
+
+let welcomeURL = directory.appendingPathComponent("welcome.png")
+try PNGWriter.write(WelcomeCanvas(), to: welcomeURL)
+FileHandle.standardOutput.write(Data("wrote \(welcomeURL.path)\n".utf8))

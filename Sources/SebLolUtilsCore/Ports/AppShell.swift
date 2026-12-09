@@ -1,4 +1,4 @@
-/// App-level effects the menu triggers that are not features: pasteboard, About panel, confirmation alerts, quitting.
+/// App-level effects that are not features: pasteboard, About panel, confirmation alerts, the welcome window, quitting.
 @MainActor
 public protocol AppShell: AnyObject {
 
@@ -6,6 +6,9 @@ public protocol AppShell: AnyObject {
     func showAboutPanel()
     /// Shows `confirmation` as a modal alert. true = the user chose the confirm button.
     func confirm(_ confirmation: EnableConfirmation) -> Bool
+    /// Shows the welcome window (or brings it to the front when it is already open). Its buttons are handled by the
+    /// window itself: "Open Menu" opens the status item's menu, "Done" closes the window.
+    func showWelcome(_ content: WelcomeContent)
     /// Ends the process. Called after `AppController.shutdown()` has restored everything.
     func terminate()
 }

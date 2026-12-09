@@ -6,7 +6,7 @@ struct MenuSectionTests {
 
     private let status = MenuEntry(primary: MenuItemModel(.statusLine(title: "No game running", showsGameIcon: false)))
     private let separator = MenuEntry(primary: MenuItemModel(.separator))
-    private let header = MenuEntry(primary: MenuItemModel(.sectionHeader(title: "During a match")))
+    private let header = MenuEntry(primary: MenuItemModel(.sectionHeader(title: "Mouse")))
     private let toggle = MenuEntry(primary: MenuItemModel(.toggle(
         title: "Raw Mouse",
         subtitle: nil,
@@ -22,7 +22,7 @@ struct MenuSectionTests {
 
         #expect(sections == [
             MenuSection(entries: [status]),
-            MenuSection(header: "During a match", entries: [toggle]),
+            MenuSection(header: "Mouse", entries: [toggle]),
             MenuSection(entries: [quit]),
         ])
     }
@@ -32,7 +32,7 @@ struct MenuSectionTests {
         #expect(MenuSection.split([status, separator, quit]) == [MenuSection(entries: [status, separator, quit])])
     }
 
-    @Test("The Raw Mouse menu puts its toggle under During a match")
+    @Test("The Raw Mouse menu puts its toggle under Mouse")
     func realMenu() {
         let entries = MenuEntry.group(MenuModel(state: AppState(features: [
             FeatureRowState(descriptor: RawMouseMenuText.descriptor, isEnabled: false),
@@ -40,7 +40,7 @@ struct MenuSectionTests {
 
         let headed = MenuSection.split(entries).filter { $0.header != nil }
 
-        #expect(headed.map(\.header) == ["During a match"])
+        #expect(headed.map(\.header) == ["Mouse"])
         #expect(headed.first?.entries.count == 1)
     }
 }

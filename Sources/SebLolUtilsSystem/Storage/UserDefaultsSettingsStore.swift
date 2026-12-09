@@ -2,7 +2,7 @@ import Foundation
 import SebLolUtilsCore
 
 /// `SettingsStore` over a `UserDefaults` domain. Missing keys mean the defaults: every feature off, launch at login
-/// off, policy `.whileFrontmost`.
+/// off, policy `.whileFrontmost`, welcome not seen.
 public final class UserDefaultsSettingsStore: SettingsStore {
 
     // MARK: - Properties
@@ -20,6 +20,11 @@ public final class UserDefaultsSettingsStore: SettingsStore {
                 ?? .whileFrontmost
         }
         set { defaults.set(newValue.rawValue, forKey: Constants.activationPolicyKey) }
+    }
+
+    public var hasSeenWelcome: Bool {
+        get { defaults.bool(forKey: Constants.hasSeenWelcomeKey) }
+        set { defaults.set(newValue, forKey: Constants.hasSeenWelcomeKey) }
     }
 
     // MARK: - Lifecycle
@@ -64,6 +69,7 @@ private extension UserDefaultsSettingsStore {
     enum Constants {
         static let launchAtLoginKey = "launchAtLogin"
         static let activationPolicyKey = "activationPolicy"
+        static let hasSeenWelcomeKey = "hasSeenWelcome"
     }
 
     static func enabledKey(for feature: FeatureID) -> String {

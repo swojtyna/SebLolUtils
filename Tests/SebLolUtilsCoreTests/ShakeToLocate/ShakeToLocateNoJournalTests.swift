@@ -24,7 +24,7 @@ struct ShakeToLocateNoJournalTests {
         sut.reconcile(FeatureContext())
 
         #expect(fakes.service.calls.isEmpty)
-        #expect(presentation.subtitle == "Off · nowhere to save your setting for restore")
+        #expect(presentation.subtitle == "Off · can't save your setting to restore")
         #expect(presentation.warnings.count == 1)
         #expect(sut.presentation(for: FeatureContext()).warnings.isEmpty)
     }
