@@ -11,7 +11,7 @@ enum ShakeToLocateAssembly {
                 directory: shared.journalDirectory,
                 fileName: "shake-to-locate-recovery.json",
             ),
-            bootSessionID: shared.systemEvents.child().bootSessionID,
+            bootSessionID: shared.bootSessionID,
             termination: shared.termination.lease(),
             logger: shared.logger(category: "ShakeToLocate"),
         )

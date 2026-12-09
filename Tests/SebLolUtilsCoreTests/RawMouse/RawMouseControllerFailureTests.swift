@@ -48,7 +48,7 @@ struct RawMouseControllerFailureTests {
 
         #expect(recorded == [RawMouseFakes.entry(m1, original: system)])
         #expect(endWrites == [.write(system, m1.id)])
-        #expect(fakes.store.stored == .none)
+        #expect(fakes.journal.stored == .none)
         #expect(sut.status == .waitingForGame)
     }
 
@@ -109,7 +109,7 @@ struct RawMouseControllerFailureTests {
     func saveFailsNoWrite() {
         let fakes = RawMouseFakes()
         let sut = makeSUT(fakes)
-        fakes.store.failSaves = true
+        fakes.journal.failSaves = true
 
         let writes = fakes.writes { fakes.game.send(.frontmost) }
 
@@ -135,7 +135,7 @@ struct RawMouseControllerFailureTests {
         #expect(recorded == [RawMouseFakes.entry(m1, original: system)])
         #expect(timerRunning)
         #expect(retryWrites == [.write(system, m1.id)])
-        #expect(fakes.store.stored == .none)
+        #expect(fakes.journal.stored == .none)
         #expect(!fakes.timer.isRunning)
         #expect(sut.status == .waitingForGame)
     }

@@ -18,6 +18,11 @@ struct SharedAdapters {
 
     // MARK: - Public
 
+    /// The boot session for journal records; read from the source, so no throwaway fan-out child is made for it.
+    var bootSessionID: String {
+        systemEvents.bootSessionID
+    }
+
     func logger(category: String) -> any LogSink {
         OSLogSink(subsystem: bundleID, category: category)
     }

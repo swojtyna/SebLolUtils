@@ -16,7 +16,7 @@ enum HotCornersAssembly {
             ),
             termination: shared.termination.lease(),
             logger: logger,
-            bootSessionID: shared.systemEvents.child().bootSessionID,
+            bootSessionID: shared.bootSessionID,
         ))
     }
 }

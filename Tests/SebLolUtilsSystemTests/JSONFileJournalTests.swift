@@ -38,7 +38,7 @@ struct JSONFileJournalTests {
     @Test("Two journals in one directory never touch each other's file")
     func separateFiles() throws {
         let sample = makeSUT()
-        let rawMouse = JSONFileRecoveryStore(directory: directory)
+        let rawMouse = JSONFileJournal<RecoveryRecord>(directory: directory, fileName: RawMouseJournal.fileName)
         try sample.save(SampleJournalRecord(bootSessionID: "boot-A", corner: 1))
 
         try rawMouse.clear()
