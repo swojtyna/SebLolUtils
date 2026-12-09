@@ -54,13 +54,8 @@ private extension AppModel {
     static func makeController() -> AppController {
         let shared = makeSharedAdapters()
         let settings = UserDefaultsSettingsStore(defaults: .standard)
-        // Menu order. A new feature adds its assembly here (one line).
-        let features: [any Feature] = [
-            RawMouseAssembly.make(shared),
-            HotCornersAssembly.make(shared),
-        ] + SystemShortcutsAssembly.make(shared)
         let host = FeatureHost(
-            features: features,
+            features: makeFeatures(shared),
             game: shared.game,
             system: shared.systemEvents.child(),
             settings: settings,
@@ -73,6 +68,15 @@ private extension AppModel {
             shell: AppKitShell(),
             info: makeAppInfo(),
         ))
+    }
+
+    /// Menu order. A new feature adds its assembly here (one line).
+    static func makeFeatures(_ shared: SharedAdapters) -> [any Feature] {
+        [
+            RawMouseAssembly.make(shared),
+            HotCornersAssembly.make(shared),
+            ShakeToLocateAssembly.make(shared),
+        ] + SystemShortcutsAssembly.make(shared)
     }
 
     static func makeSharedAdapters() -> SharedAdapters {
