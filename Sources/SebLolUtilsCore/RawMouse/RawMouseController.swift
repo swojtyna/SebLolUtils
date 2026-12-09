@@ -12,7 +12,9 @@ public final class RawMouseController {
 
     public private(set) var status: RawMouseStatus = .off
     public private(set) var recoveryNotice: RecoveryNotice?
-    public private(set) var policy: ActivationPolicy
+    public var policy: ActivationPolicy {
+        inputs.policy
+    }
     /// Called after `status` or `recoveryNotice` changed.
     public var onChange: (() -> Void)?
 
@@ -20,11 +22,10 @@ public final class RawMouseController {
     private let journal: RawMouseJournal
     private let holder: RawMouseHolder
     private let restorer: RawMouseRestorer
-    private var isEnabled = false
+    /// Enabled, policy, sleeping, session and terminating, in the host's `FeatureContext` shape; the league is read from
+    /// the game monitor whenever the controller decides.
+    private var inputs: FeatureContext
     private var isLaunched = false
-    private var isSleeping = false
-    private var isSessionActive = true
-    private var isTerminating = false
     /// "Restore Now" during a match: stay released until the match ends (alt-tabbing does not end it).
     private var isSuspended = false
     /// Launch found a crashed session to give back: the notice waits until the restore really succeeded.
@@ -51,7 +52,7 @@ public final class RawMouseController {
             journal: journal,
         )
         restorer = RawMouseRestorer(devices: environment.devices, logger: environment.logger, journal: journal)
-        self.policy = policy
+        inputs = FeatureContext(policy: policy)
     }
 
     // MARK: - Public
@@ -70,12 +71,12 @@ public final class RawMouseController {
     }
 
     public func setEnabled(_ enabled: Bool) {
-        isEnabled = enabled
+        inputs.isEnabled = enabled
         reconcile()
     }
 
     public func setPolicy(_ newPolicy: ActivationPolicy) {
-        policy = newPolicy
+        inputs.policy = newPolicy
         reconcile()
     }
 
@@ -95,7 +96,7 @@ public final class RawMouseController {
 
     /// Quit / signal path: synchronous release. A failed restore stays on disk for the next launch.
     public func shutdown() {
-        isTerminating = true
+        inputs.isTerminating = true
         reconcile()
         env.timer.stop()
     }
@@ -116,11 +117,13 @@ public final class RawMouseController {
 private extension RawMouseController {
 
     var isGameActive: Bool {
-        env.game.state.match.isActive(under: policy)
+        env.game.state.match.isActive(under: inputs.policy)
     }
 
     var isDesired: Bool {
-        isEnabled && isGameActive && !isSleeping && isSessionActive && !isTerminating && !isSuspended
+        var context = inputs
+        context.league = env.game.state
+        return context.isDesired && !isSuspended
     }
 
     // MARK: Events
@@ -141,13 +144,13 @@ private extension RawMouseController {
     func handle(_ event: SystemEvent) {
         switch event {
         case .willSleep:
-            isSleeping = true
+            inputs.isSleeping = true
         case .didWake:
-            isSleeping = false
+            inputs.isSleeping = false
         case .sessionResigned:
-            isSessionActive = false
+            inputs.isSessionActive = false
         case .sessionActivated:
-            isSessionActive = true
+            inputs.isSessionActive = true
         }
         reconcile()
     }
@@ -227,7 +230,7 @@ private extension RawMouseController {
             )
         }
         return RawMouseStatus(
-            isEnabled: isEnabled,
+            isEnabled: inputs.isEnabled,
             isDesired: isDesired,
             heldCount: state.held.count,
             holdFailed: state.lastHoldFailed,
