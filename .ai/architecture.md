@@ -97,3 +97,7 @@ decision, USD 99/yr). macOS 26: user may have to allow the app under System Sett
 - **ADR-012 (2026-12-09) Dev-only `MenuPreviews` target.** Renders README images from `MenuModel` with ImageRenderer
   (`scripts/render-previews.sh` → docs/images/). Native menu items can't render offscreen and this session has no
   Screen Recording permission, so README images are labeled as rendered previews; replace with real screenshots later.
+- **ADR-013 (2026-12-09) Removal is evidence-based; restore covers dropped entries.** The adapter emits `.removed` only on
+  an IOKit termination of that service, or after 3 non-empty misses when a termination can't be mapped; an empty
+  enumeration is unknown. Release restores any device written this boot (`WriteLedger`) that reads -1 and has no held
+  entry. Missed-scan drops stay in the record until restored. (R1 verification finding.)
