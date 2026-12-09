@@ -1,0 +1,1 @@
+# Tests allowed to exceed 0.04 s, one "<classname>.<name>" per line. Remove a line once fast; never add one.
