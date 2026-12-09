@@ -6,6 +6,8 @@ final class InMemoryRecoveryStore: RecoveryStore {
 
     var stored: RecoveryLoadResult
     var failSaves = false
+    /// Runs inside `clear()`, to check what happened before it.
+    var onClear: (() -> Void)?
     private(set) var operations: [FakeCall] = []
     private let log: FakeCallLog
 
@@ -31,6 +33,7 @@ final class InMemoryRecoveryStore: RecoveryStore {
     }
 
     func clear() throws {
+        onClear?()
         note(.clear)
         stored = .none
     }

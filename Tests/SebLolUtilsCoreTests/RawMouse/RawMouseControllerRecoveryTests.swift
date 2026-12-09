@@ -13,9 +13,9 @@ struct RawMouseControllerRecoveryTests {
         let fakes = RawMouseFakes(mice: [m1: -1], stored: storedM1())
         let sut = makeSUT(fakes, enabled: true)
 
-        let writes = fakes.writes { sut.launch() }
+        let calls = fakes.calls { sut.launch() }
 
-        #expect(writes == [.write(system, m1.id)])
+        #expect(calls == [.write(system, m1.id), .clear])
         #expect(fakes.store.stored == .none)
         #expect(sut.recoveryNotice == .restoredAfterCrash)
     }
