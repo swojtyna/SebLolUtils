@@ -57,7 +57,7 @@ private extension AppModel {
         // Menu order. A new feature adds its assembly here (one line).
         let features: [any Feature] = [
             RawMouseAssembly.make(shared),
-        ]
+        ] + SystemShortcutsAssembly.make(shared)
         let host = FeatureHost(
             features: features,
             game: shared.game,
