@@ -16,19 +16,26 @@ public final class SystemShortcutsFeature: Feature {
     public var onChange: (() -> Void)?
 
     private let env: SystemShortcutsEnvironment
+    /// Journal, termination lease, notice.
+    private let setting: SystemSettingFeature<SystemShortcutsRecord>
     private var context = FeatureContext()
     /// Turned off by this app and not given back yet; mirrors the journal.
     private var disabled: Set<Int> = []
     /// Calls that failed while desired; skipped until the match ends or Try Again.
     private var failed: Set<Int> = []
     private var journalFailed = false
-    private var notice: SystemShortcutsNotice?
-    private var isTerminationAllowed = true
 
     // MARK: - Lifecycle
 
     public init(environment: SystemShortcutsEnvironment) {
         env = environment
+        setting = SystemSettingFeature(
+            journal: environment.journal,
+            bootSessionID: environment.bootSessionID,
+            termination: environment.termination,
+            logger: environment.logger,
+            featureName: SystemShortcutsMenuText.descriptor.title,
+        )
     }
 
     // MARK: - Public
@@ -47,21 +54,13 @@ public final class SystemShortcutsFeature: Feature {
 
     public func launch(_ context: FeatureContext) {
         self.context = context
-        let recovery = JournalRecovery(
-            journal: env.journal,
-            bootSessionID: env.bootSessionID,
-            logger: env.logger,
-            featureName: descriptor.title,
-        )
-        switch recovery.load() {
-        case .nothing:
-            break
-        case .corruptMovedAside:
-            notice = .corruptRecordMovedAside
-        case .restore(let record):
-            disabled = Set(record.disabledHotKeys)
-            restore(disabled)
-            notice = disabled.isEmpty ? .restoredAfterCrash : nil
+        guard let record = setting.recover() else {
+            return
+        }
+        disabled = Set(record.disabledHotKeys)
+        restore(disabled)
+        if disabled.isEmpty {
+            setting.show(.restoredAfterCrash)
         }
     }
 
@@ -82,7 +81,7 @@ public final class SystemShortcutsFeature: Feature {
             journalFailed = false
             reconcile(context)
         case .clearNotice:
-            notice = nil
+            setting.clearNotice()
         case .toggleOption(let key):
             guard let group = ShortcutGroup(rawValue: key) else {
                 return
@@ -97,7 +96,7 @@ public final class SystemShortcutsFeature: Feature {
         SystemShortcutsMenuText.presentation(
             isEnabled: context.isEnabled,
             status: status,
-            notice: notice,
+            notice: setting.notice,
             blockedGroups: Set(ShortcutGroup.allCases.filter(env.groups.isBlocked)),
             league: context.league,
         )
@@ -175,28 +174,15 @@ private extension SystemShortcutsFeature {
     /// Journal = `disabled`; cleared when empty. Termination stays guarded while anything is off.
     func persist() {
         if disabled.isEmpty {
-            do {
-                try env.journal.clear()
-            } catch {
-                env.logger.log(.error, "\(descriptor.title): could not clear the journal")
-            }
+            setting.clear()
         } else {
             save(disabled)
         }
-        if isTerminationAllowed != disabled.isEmpty {
-            isTerminationAllowed = disabled.isEmpty
-            env.termination.setSuddenTerminationAllowed(isTerminationAllowed)
-        }
+        setting.setHolding(!disabled.isEmpty)
     }
 
     @discardableResult
     func save(_ hotKeys: Set<Int>) -> Bool {
-        do {
-            try env.journal.save(SystemShortcutsRecord(bootSessionID: env.bootSessionID, disabledHotKeys: hotKeys))
-            return true
-        } catch {
-            env.logger.log(.error, "\(descriptor.title): could not save the journal")
-            return false
-        }
+        setting.save(SystemShortcutsRecord(bootSessionID: env.bootSessionID, disabledHotKeys: hotKeys))
     }
 }

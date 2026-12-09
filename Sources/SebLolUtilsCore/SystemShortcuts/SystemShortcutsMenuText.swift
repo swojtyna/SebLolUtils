@@ -13,7 +13,7 @@ public enum SystemShortcutsMenuText {
     public static func presentation(
         isEnabled: Bool,
         status: SystemShortcutsStatus,
-        notice: SystemShortcutsNotice?,
+        notice: SystemSettingNotice?,
         blockedGroups: Set<ShortcutGroup>,
         league: LeagueState,
     ) -> FeaturePresentation {
@@ -54,7 +54,7 @@ private extension SystemShortcutsMenuText {
         return MenuItemModel(.submenu(title: Text.submenu, items: toggles))
     }
 
-    static func noticeText(_ notice: SystemShortcutsNotice?) -> String? {
+    static func noticeText(_ notice: SystemSettingNotice?) -> String? {
         switch notice {
         case .restoredAfterCrash:
             Text.restoredAfterCrash

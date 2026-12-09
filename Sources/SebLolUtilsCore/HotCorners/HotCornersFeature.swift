@@ -13,20 +13,30 @@ public final class HotCornersFeature: Feature {
     public let descriptor = HotCornersMenuText.descriptor
     public var onChange: (() -> Void)?
 
-    public private(set) var notice: HotCornersNotice?
+    public var notice: SystemSettingNotice? {
+        setting.notice
+    }
 
     private let env: HotCornersEnvironment
+    /// Journal, termination lease, notice; released (by a failure or Restore Now) until League quits or the toggle
+    /// goes off.
+    private let setting: SystemSettingFeature<HotCornersRecord>
     private var context = FeatureContext()
     /// Originals of the corners disabled this run; non-nil while applied (empty = nothing needed disabling).
     private var held: [HotCornerOriginal]?
     private var failure: HotCornersStatus?
-    /// Set by a failure or Restore Now: nothing is applied again until League quits or the toggle goes off.
-    private var isReleasedForRun = false
 
     // MARK: - Lifecycle
 
     public init(environment: HotCornersEnvironment) {
         env = environment
+        setting = SystemSettingFeature(
+            journal: environment.journal,
+            bootSessionID: environment.bootSessionID,
+            termination: environment.termination,
+            logger: environment.logger,
+            featureName: "Hot Corners",
+        )
     }
 
     // MARK: - Public
@@ -41,25 +51,14 @@ public final class HotCornersFeature: Feature {
         guard context.isEnabled else {
             return .off
         }
-        return isReleasedForRun && isRunGoing(context) ? .paused : .waitingForGame
+        return setting.isReleased && isRunGoing(context) ? .paused : .waitingForGame
     }
 
     // MARK: - Feature
 
     public func launch(_ context: FeatureContext) {
         self.context = context
-        let recovery = JournalRecovery(
-            journal: env.journal,
-            bootSessionID: env.bootSessionID,
-            logger: env.logger,
-            featureName: "Hot Corners",
-        )
-        switch recovery.load() {
-        case .nothing:
-            break
-        case .corruptMovedAside:
-            notice = .corruptRecordMovedAside
-        case .restore(let record):
+        if let record = setting.recover() {
             recover(record)
         }
     }
@@ -68,12 +67,12 @@ public final class HotCornersFeature: Feature {
         let before = status
         self.context = context
         if !isRunWanted(context) {
-            isReleasedForRun = false
+            setting.endRelease()
             if failure == .applyFailed || failure == .managed {
                 failure = nil
             }
         }
-        if isRunWanted(context), !isReleasedForRun {
+        if isRunWanted(context), !setting.isReleased {
             apply()
         } else {
             restore(restartingDock: true)
@@ -85,13 +84,17 @@ public final class HotCornersFeature: Feature {
         switch command {
         case .retry:
             failure = nil
-            isReleasedForRun = false
+            setting.endRelease()
             reconcile(context)
         case .restoreNow:
-            isReleasedForRun = isRunGoing(context)
+            if isRunGoing(context) {
+                setting.releaseUntilRunEnds()
+            } else {
+                setting.endRelease()
+            }
             restore(restartingDock: true)
         case .clearNotice:
-            notice = nil
+            setting.clearNotice()
         case .toggleOption:
             return // Hot Corners has no sub-options.
         }
@@ -139,13 +142,13 @@ private extension HotCornersFeature {
     func recover(_ record: HotCornersRecord) {
         held = record.originals
         if isRunWanted(context) {
-            env.termination.setSuddenTerminationAllowed(false)
+            setting.setHolding(true)
             env.logger.log(.info, "Hot Corners: adopted the run that was going when the app quit")
             return
         }
         restore(restartingDock: true)
         if held == nil {
-            notice = .restoredAfterCrash
+            setting.show(.restoredAfterCrash)
         }
     }
 
@@ -169,13 +172,13 @@ private extension HotCornersFeature {
     }
 
     func write(_ originals: [HotCornerOriginal]) {
-        do {
-            try env.journal.save(HotCornersRecord(bootSessionID: env.bootSessionID, originals: originals))
-        } catch {
-            fail(.applyFailed, "could not save the journal; nothing written")
+        let record = HotCornersRecord(bootSessionID: env.bootSessionID, originals: originals)
+        guard setting.save(record, failure: "could not save the journal; nothing written") else {
+            failure = .applyFailed
+            setting.releaseUntilRunEnds()
             return
         }
-        env.termination.setSuddenTerminationAllowed(false)
+        setting.setHolding(true)
         held = originals
         do {
             try env.corners.write(Dictionary(uniqueKeysWithValues: originals.map { ($0.corner, .disabled) }))
@@ -222,12 +225,8 @@ private extension HotCornersFeature {
 
     func finishRestore(hadRecord: Bool) {
         if hadRecord {
-            do {
-                try env.journal.clear()
-            } catch {
-                env.logger.log(.error, "Hot Corners: could not clear the journal")
-            }
-            env.termination.setSuddenTerminationAllowed(true)
+            setting.clear()
+            setting.setHolding(false)
         }
         held = nil
         if failure == .restorePending {
@@ -237,7 +236,7 @@ private extension HotCornersFeature {
 
     func fail(_ status: HotCornersStatus, _ message: String) {
         failure = status
-        isReleasedForRun = true
+        setting.releaseUntilRunEnds()
         env.logger.log(.error, "Hot Corners: \(message)")
     }
 

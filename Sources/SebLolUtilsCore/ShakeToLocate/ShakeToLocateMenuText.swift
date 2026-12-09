@@ -13,7 +13,7 @@ public enum ShakeToLocateMenuText {
     public static func presentation(
         isEnabled: Bool,
         status: ShakeToLocateStatus,
-        notice: ShakeToLocateNotice?,
+        notice: SystemSettingNotice?,
         league: LeagueState,
     ) -> FeaturePresentation {
         FeaturePresentation(
@@ -42,7 +42,7 @@ private extension ShakeToLocateMenuText {
         static let copyDiagnostics = "Copy Diagnostic Info"
     }
 
-    static func noticeText(_ notice: ShakeToLocateNotice?) -> String? {
+    static func noticeText(_ notice: SystemSettingNotice?) -> String? {
         switch notice {
         case .restoredAfterCrash:
             Text.restoredAfterCrash

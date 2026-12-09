@@ -13,7 +13,7 @@ public enum HotCornersMenuText {
     public static func presentation(
         isEnabled: Bool,
         status: HotCornersStatus,
-        notice: HotCornersNotice?,
+        notice: SystemSettingNotice?,
         league: LeagueState,
     ) -> FeaturePresentation {
         FeaturePresentation(
@@ -72,7 +72,7 @@ private extension HotCornersMenuText {
         }
     }
 
-    static func noticeText(_ notice: HotCornersNotice?) -> String? {
+    static func noticeText(_ notice: SystemSettingNotice?) -> String? {
         switch notice {
         case .restoredAfterCrash:
             Text.restoredAfterCrash
