@@ -2,8 +2,8 @@ import Foundation
 import SebLolUtilsCore
 
 /// `RecoveryStore` as one JSON file, `<directory>/raw-mouse-recovery.json`, written atomically.
-/// A file that cannot be read or decoded is moved aside to `…json.corrupt-<timestamp>` and reported as `.corrupt`;
-/// the store never guesses values from it.
+/// A file that cannot be read or decoded is reported as `.corrupt` (the store never guesses values from it) and stays
+/// in place until the caller calls `moveCorruptAside()`, which renames it to `…json.corrupt-<timestamp>` once.
 public final class JSONFileRecoveryStore: RecoveryStore {
 
     // MARK: - Properties
@@ -38,10 +38,7 @@ public final class JSONFileRecoveryStore: RecoveryStore {
 
     public func load() -> RecoveryLoadResult {
         guard fileManager.fileExists(atPath: fileURL.path) else { return .none }
-        guard let record = try? decode(Data(contentsOf: fileURL)) else {
-            moveCorruptFileAside()
-            return .corrupt
-        }
+        guard let record = try? decode(Data(contentsOf: fileURL)) else { return .corrupt }
         return .record(record)
     }
 
@@ -53,6 +50,17 @@ public final class JSONFileRecoveryStore: RecoveryStore {
     public func clear() throws {
         guard fileManager.fileExists(atPath: fileURL.path) else { return }
         try fileManager.removeItem(at: fileURL)
+    }
+
+    /// Renames the record to `…json.corrupt-<timestamp>`. If the rename fails the file is removed instead, so the same
+    /// garbage cannot block every launch; throws only when neither worked. No-op when there is no record.
+    public func moveCorruptAside() throws {
+        guard fileManager.fileExists(atPath: fileURL.path) else { return }
+        let target = corruptFileURL()
+        try? fileManager.removeItem(at: target)
+        if (try? fileManager.moveItem(at: fileURL, to: target)) == nil {
+            try fileManager.removeItem(at: fileURL)
+        }
     }
 }
 
@@ -80,16 +88,11 @@ private extension JSONFileRecoveryStore {
         return try encoder.encode(record)
     }
 
-    func moveCorruptFileAside() {
+    func corruptFileURL() -> URL {
         let stamp = Int(now().timeIntervalSince1970)
-        let target = directory.appendingPathComponent(
+        return directory.appendingPathComponent(
             Constants.fileName + Constants.corruptSuffix + String(stamp),
             isDirectory: false,
         )
-        try? fileManager.removeItem(at: target)
-        if (try? fileManager.moveItem(at: fileURL, to: target)) == nil {
-            // Moving failed (permissions?): removing still stops the same garbage from blocking every launch.
-            try? fileManager.removeItem(at: fileURL)
-        }
     }
 }

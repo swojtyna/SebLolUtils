@@ -71,10 +71,6 @@ private extension IOHIDPointerDeviceService {
         static let mouseAccelerationKey = "HIDMouseAcceleration" as CFString
         static let scalingKey = "com.apple.mouse.scaling" as CFString
         static let watchedClass = "IOHIDEventService"
-        // Usage keys are cached in the client; the others are a round trip to the HID server (~0.05 ms each for
-        // HIDPointerAccelerationType), so they are read only for services with the mouse usage.
-        static let usageKeys = ["PrimaryUsagePage", "PrimaryUsage"]
-        static let detailKeys = ["HIDPointerAccelerationType", "Product", "VendorID", "ProductID"]
         static let settleDelays: [TimeInterval] = [0.5, 2]
         static let pollInterval: TimeInterval = 2
     }
@@ -124,7 +120,7 @@ private extension IOHIDPointerDeviceService {
         for service in copyServices() {
             guard
                 let registryID = numericValue(IOHIDServiceClientGetRegistryID(service))?.uint64Value,
-                let device = mousePointerDevice(registryID: registryID, properties: snapshot(of: service))
+                let device = MouseServiceFilter.device(registryID: registryID, properties: snapshot(of: service))
             else { continue }
             fresh[device.id] = (service, device)
             devices.append(device)
@@ -143,17 +139,7 @@ private extension IOHIDPointerDeviceService {
     }
 
     func snapshot(of service: IOHIDServiceClient) -> [String: Any] {
-        var properties: [String: Any] = [:]
-        for key in Constants.usageKeys {
-            properties[key] = IOHIDServiceClientCopyProperty(service, key as CFString)
-        }
-        guard intValue(properties["PrimaryUsagePage"]) == 1, intValue(properties["PrimaryUsage"]) == 2 else {
-            return properties
-        }
-        for key in Constants.detailKeys {
-            properties[key] = IOHIDServiceClientCopyProperty(service, key as CFString)
-        }
-        return properties
+        mouseServiceProperties { IOHIDServiceClientCopyProperty(service, $0 as CFString) }
     }
 
     static func registryHIDParameters() -> Any? {
