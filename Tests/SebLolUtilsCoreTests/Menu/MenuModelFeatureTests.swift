@@ -19,6 +19,14 @@ struct MenuModelFeatureTests {
         #expect(toggles == ["Raw Mouse", "Disable Hot Corners", "Launch at Login"])
     }
 
+    @Test("No registered feature: no During a match section at all")
+    func noFeaturesNoSection() {
+        let items = MenuModel(state: AppState()).items
+
+        #expect(!items.contains(MenuItemModel(.sectionHeader(title: "During a match"))))
+        #expect(items.count(where: { $0.kind == .separator }) == 1)
+    }
+
     @Test("Without its own subtitle a feature shows the explainer only while off and no game runs")
     func offSubtitleFallback() {
         let rows = [

@@ -19,6 +19,9 @@ struct MenuItemView: View {
             statusLine(title, showsGameIcon: showsGameIcon)
         case .info(let title):
             Text(title)
+        case .sectionHeader(let title):
+            // `MenuContent` draws headers as native `Section` titles; this is the fallback outside a section.
+            Text(title)
         case let .toggle(title, subtitle, isOn, isEnabled, action):
             toggle(title, subtitle: subtitle, isOn: isOn, action: action)
                 .disabled(!isEnabled)

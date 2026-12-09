@@ -14,13 +14,14 @@ struct MenuModelTests {
         (.restorePending, .error),
     ]
 
-    @Test("A. No game, feature off: status, toggle, footer, nothing else")
+    @Test("A. No game, feature off: status, the During a match section with the toggle, footer, nothing else")
     func stateA() {
         let sut = MenuModel(state: rawMouseState())
 
         #expect(sut.items == [
             MenuItemModel(.statusLine(title: "No game running", showsGameIcon: false)),
             MenuItemModel(.separator),
+            MenuItemModel(.sectionHeader(title: "During a match")),
             rawMouseToggle(subtitle: "Turns off acceleration during a match, restores it after", isOn: false),
             MenuItemModel(.separator),
         ] + footer(loginOn: false))
@@ -41,6 +42,7 @@ struct MenuModelTests {
         #expect(sut.items == [
             MenuItemModel(.statusLine(title: "In match", showsGameIcon: true)),
             MenuItemModel(.separator),
+            MenuItemModel(.sectionHeader(title: "During a match")),
             rawMouseToggle(subtitle: "Acceleration off · restores when the match ends", isOn: true),
             restoreNowAlternate,
             MenuItemModel(.separator),
@@ -79,7 +81,8 @@ struct MenuModelTests {
             ),
             MenuItemModel(.separator),
         ])
-        #expect(sut.items[5] == rawMouseToggle(subtitle: "Failed – your settings are unchanged", isOn: true))
+        #expect(sut.items[5] == MenuItemModel(.sectionHeader(title: "During a match")))
+        #expect(sut.items[6] == rawMouseToggle(subtitle: "Failed – your settings are unchanged", isOn: true))
     }
 
     @Test("Restore pending: Restore Now warning above a still-checked toggle")
@@ -90,7 +93,7 @@ struct MenuModelTests {
             title: "⚠︎ Pointer settings not restored · Restore Now",
             action: .feature(.rawMouse, .restoreNow),
         )))
-        #expect(sut.items[4] == rawMouseToggle(subtitle: "Restore pending", isOn: true))
+        #expect(sut.items[5] == rawMouseToggle(subtitle: "Restore pending", isOn: true))
     }
 
     @Test("Conflict warning names the suspected app and the device")
