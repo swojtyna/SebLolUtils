@@ -29,16 +29,30 @@ struct MenuEntryTests {
 
     @Test("Every alternate in every menu state finds an item to replace")
     func everyMenuStatePairs() {
-        let states = [
-            AppState(isRawMouseEnabled: true, rawMouseStatus: .active(deviceCount: 1)),
-            AppState(isRawMouseEnabled: true, rawMouseStatus: .writeFailed),
-            AppState(isRawMouseEnabled: true, rawMouseStatus: .conflict(deviceName: "M", suspectedApps: [])),
+        let statuses: [RawMouseStatus] = [
+            .active(deviceCount: 1),
+            .writeFailed,
+            .conflict(deviceName: "M", suspectedApps: []),
         ]
+        let states = statuses.map(inMatch)
 
         for state in states {
             let items = MenuModel(state: state).items
             let alternates = MenuEntry.group(items).compactMap(\.alternate)
             #expect(alternates.count == items.filter(\.isAlternate).count)
         }
+    }
+}
+
+// MARK: - Helpers
+
+private extension MenuEntryTests {
+
+    func inMatch(_ status: RawMouseStatus) -> AppState {
+        let league = LeagueState(match: .frontmost, isClientOpen: true)
+        let presentation = RawMouseMenuText.presentation(isEnabled: true, status: status, notice: nil, league: league)
+        return AppState(league: league, features: [
+            FeatureRowState(descriptor: RawMouseMenuText.descriptor, isEnabled: true, presentation: presentation),
+        ])
     }
 }

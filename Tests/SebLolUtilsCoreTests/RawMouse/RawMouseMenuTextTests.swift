@@ -80,7 +80,11 @@ struct RawMouseMenuTextTests {
     @Test("Restore Now is an Option alternate only while holding a device")
     func restoreNowAlternate() {
         #expect(presentation(.active(deviceCount: 1)).alternate == MenuItemModel(
-            .standard(title: "Restore Pointer Settings Now", action: .restoreNow, keyEquivalent: nil),
+            .standard(
+                title: "Restore Pointer Settings Now",
+                action: .feature(.rawMouse, .restoreNow),
+                keyEquivalent: nil,
+            ),
             isAlternate: true,
         ))
         #expect(presentation(.active(deviceCount: 0)).alternate == nil)

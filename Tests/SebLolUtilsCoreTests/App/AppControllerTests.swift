@@ -21,8 +21,8 @@ struct AppControllerTests {
         sut.launch()
 
         #expect(fakes.devices.writes.isEmpty)
-        #expect(sut.state.rawMouseStatus == .active(deviceCount: 1))
-        #expect(sut.state.isRawMouseEnabled)
+        #expect(rawMouseActivity(sut) == .active)
+        #expect(sut.state.features.first?.isEnabled == true)
         #expect(fakes.recorded == [RawMouseFakes.entry(m1, original: 1_000)])
     }
 
@@ -35,7 +35,7 @@ struct AppControllerTests {
         sut.launch()
 
         #expect(fakes.devices.writes == [.write(1_000, m1.id)])
-        #expect(sut.state.recoveryNotice == .restoredAfterCrash)
+        #expect(sut.state.features.first?.presentation.notice?.hasPrefix("✓ Restored") == true)
     }
 
     @Test(
@@ -64,11 +64,11 @@ struct AppControllerTests {
         let sut = makeSUT(fakes, settings: settings)
         sut.launch()
 
-        sut.perform(.toggleRawMouse)
+        sut.perform(.toggle(.rawMouse))
 
         #expect(settings.isEnabled(.rawMouse))
         #expect(fakes.devices.values[m1.id] == -1)
-        #expect(sut.state.rawMouseStatus == .active(deviceCount: 1))
+        #expect(rawMouseActivity(sut) == .active)
     }
 
     @Test("Toggling Raw Mouse off restores at once")
@@ -79,11 +79,11 @@ struct AppControllerTests {
         let sut = makeSUT(fakes, settings: settings)
         sut.launch()
 
-        sut.perform(.toggleRawMouse)
+        sut.perform(.toggle(.rawMouse))
 
         #expect(!settings.isEnabled(.rawMouse))
         #expect(fakes.devices.values[m1.id] == RawMouseFakes.systemValue)
-        #expect(sut.state.rawMouseStatus == .off)
+        #expect(rawMouseActivity(sut) == .idle)
     }
 
     @Test("Launch at Login toggle stores the wish and reports a failure until a change works")
@@ -154,28 +154,23 @@ struct AppControllerTests {
         fakes.game.send(.frontmost)
 
         #expect(lobby.isClientOpen)
-        #expect(sut.state.rawMouseStatus == .active(deviceCount: 1))
+        #expect(rawMouseActivity(sut) == .active)
         #expect(changes >= 2)
     }
 
-    @Test("Raw Mouse never subscribes to the game monitor itself; the app routes each change to it, then the menu")
+    @Test("Features never subscribe to the game monitor; the host reconciles them before the menu refreshes")
     func explicitGameRouting() {
         let fakes = RawMouseFakes()
-        let rawMouse = RawMouseController(environment: fakes.environment)
-        rawMouse.setEnabled(true)
-        rawMouse.launch()
-        let rawMouseSubscribed = fakes.game.onChange != nil
         let settings = FakeSettingsStore()
         settings.setEnabled(true, for: .rawMouse)
-        let sut = makeSUT(fakes, settings: settings, rawMouse: rawMouse)
+        let sut = makeSUT(fakes, settings: settings)
         sut.launch()
-        var statusAtFirstChange: RawMouseStatus?
-        sut.onChange = { statusAtFirstChange = statusAtFirstChange ?? sut.state.rawMouseStatus }
+        var activityAtFirstChange: FeatureActivity?
+        sut.onChange = { activityAtFirstChange = activityAtFirstChange ?? rawMouseActivity(sut) }
 
         fakes.game.send(.frontmost)
 
-        #expect(!rawMouseSubscribed)
-        #expect(statusAtFirstChange == .active(deviceCount: 1))
+        #expect(activityAtFirstChange == .active)
     }
 
     @Test("Copy Diagnostic Info, About and Login Items go to the shell and the service")
@@ -203,11 +198,11 @@ struct AppControllerTests {
         let sut = makeSUT(fakes, settings: settings)
         sut.launch()
 
-        sut.perform(.restoreNow)
+        sut.perform(.feature(.rawMouse, .restoreNow))
         fakes.timer.fire()
 
         #expect(fakes.devices.values[m1.id] == RawMouseFakes.systemValue)
-        #expect(sut.state.rawMouseStatus == .waitingForGame)
+        #expect(sut.state.features.first?.presentation.subtitle == "Paused until the match ends")
     }
 }
 
@@ -215,17 +210,21 @@ struct AppControllerTests {
 
 private extension AppControllerTests {
 
+    func rawMouseActivity(_ sut: AppController) -> FeatureActivity? {
+        sut.state.features.first?.presentation.activity
+    }
+
     func makeSUT(
         _ fakes: RawMouseFakes,
         settings: FakeSettingsStore = FakeSettingsStore(),
         loginItem: FakeLoginItemService = FakeLoginItemService(),
         shell: SpyAppShell = SpyAppShell(),
-        rawMouse: RawMouseController? = nil,
     ) -> AppController {
-        AppController(environment: AppEnvironment(
-            rawMouse: rawMouse ?? RawMouseController(environment: fakes.environment),
-            game: fakes.game,
-            devices: fakes.devices,
+        let controller = RawMouseController(environment: fakes.environment)
+        let rawMouse = RawMouseFeature(controller: controller, devices: fakes.devices)
+        let host = FeatureHost(features: [rawMouse], game: fakes.game, system: FakeSystemEvents(), settings: settings)
+        return AppController(environment: AppEnvironment(
+            features: host,
             settings: settings,
             loginItem: loginItem,
             shell: shell,

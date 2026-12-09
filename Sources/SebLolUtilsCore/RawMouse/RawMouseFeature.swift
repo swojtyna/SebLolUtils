@@ -5,11 +5,7 @@ public final class RawMouseFeature: Feature {
 
     // MARK: - Properties
 
-    public let descriptor = FeatureDescriptor(
-        id: .rawMouse,
-        title: RawMouseMenuText.title,
-        offSubtitle: RawMouseMenuText.offSubtitle,
-    )
+    public let descriptor = RawMouseMenuText.descriptor
     public var onChange: (() -> Void)?
 
     private let controller: RawMouseController

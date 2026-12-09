@@ -4,7 +4,7 @@ import SebLolUtilsCore
 import SebLolUtilsSystem
 
 /// Composition root: the only place that builds System adapters. Exposes the menu as data and forwards clicks.
-/// No decisions here; they live in `AppController` and `RawMouseController` (Core, tested).
+/// No decisions here; they live in `AppController`, `FeatureHost` and the features (Core, tested).
 @Observable
 final class AppModel {
 
@@ -52,50 +52,43 @@ private extension AppModel {
     }
 
     static func makeController() -> AppController {
-        let devices = IOHIDPointerDeviceService(log: OSLogSink(subsystem: bundleID, category: "HID"))
-        let game = WorkspaceGameMonitor()
-        let leases = TerminationLeases(guard: ProcessInfoTerminationGuard())
-        let system = SystemEventsFanout(source: WorkspaceSystemEvents())
+        let shared = makeSharedAdapters()
+        let settings = UserDefaultsSettingsStore(defaults: .standard)
+        // Menu order. A new feature adds its assembly here (one line).
+        let features: [any Feature] = [
+            RawMouseAssembly.make(shared),
+        ]
+        let host = FeatureHost(
+            features: features,
+            game: shared.game,
+            system: shared.systemEvents.child(),
+            settings: settings,
+        )
         return AppController(environment: AppEnvironment(
-            rawMouse: makeRawMouse(
-                devices: devices,
-                game: game,
-                system: system.child(),
-                termination: leases.lease(),
-            ),
-            game: game,
-            devices: devices,
-            settings: UserDefaultsSettingsStore(defaults: .standard),
+            features: host,
+            settings: settings,
             loginItem: SMAppServiceLoginItem(),
             shell: AppKitShell(),
             info: makeAppInfo(),
         ))
     }
 
-    static func makeRawMouse(
-        devices: IOHIDPointerDeviceService,
-        game: WorkspaceGameMonitor,
-        system: any SystemEvents,
-        termination: any TerminationGuard,
-    ) -> RawMouseController {
-        RawMouseController(environment: RawMouseEnvironment(
-            devices: devices,
-            game: game,
-            system: system,
-            store: makeRecoveryStore(),
+    static func makeSharedAdapters() -> SharedAdapters {
+        SharedAdapters(
+            bundleID: bundleID,
+            game: WorkspaceGameMonitor(),
+            systemEvents: SystemEventsFanout(source: WorkspaceSystemEvents()),
+            termination: TerminationLeases(guard: ProcessInfoTerminationGuard()),
             clock: SystemClock(),
-            timer: DispatchRepeatingTimer(),
-            termination: termination,
-            logger: OSLogSink(subsystem: bundleID, category: "RawMouse"),
-        ))
+            journalDirectory: makeJournalDirectory(),
+        )
     }
 
     /// Application Support, or the per-user temp dir if it cannot be resolved: that survives a crash within the same
-    /// boot, which is the only case recovery acts on.
-    static func makeRecoveryStore() -> JSONFileRecoveryStore {
-        let directory = (try? JSONFileRecoveryStore.defaultDirectory(bundleID: bundleID))
+    /// boot, which is what boot-scoped recovery acts on.
+    static func makeJournalDirectory() -> URL {
+        (try? JSONFileRecoveryStore.defaultDirectory(bundleID: bundleID))
             ?? FileManager.default.temporaryDirectory.appendingPathComponent(bundleID, isDirectory: true)
-        return JSONFileRecoveryStore(directory: directory)
     }
 
     static func makeAppInfo() -> AppInfo {

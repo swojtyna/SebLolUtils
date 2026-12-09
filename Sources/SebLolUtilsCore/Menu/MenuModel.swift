@@ -1,19 +1,14 @@
 /// The whole menu as data, a pure function of `AppState` (menu-ux.md §3, §4). The view layer only renders it.
-/// Order: status line, one-time notice, warnings (worded as the fix), Raw Mouse toggle, footer.
+/// Order: status line, one-time notices, warnings (worded as the fix), one toggle per feature, footer. Generic over
+/// `state.features`: no feature names in here.
 public struct MenuModel: Equatable, Sendable {
 
     public let items: [MenuItemModel]
     public let icon: IconState
 
     public init(state: AppState) {
-        let rawMouse = RawMouseMenuText.presentation(
-            isEnabled: state.isRawMouseEnabled,
-            status: state.rawMouseStatus,
-            notice: state.recoveryNotice,
-            league: state.league,
-        )
-        items = Self.makeItems(for: state, rawMouse: rawMouse)
-        icon = Self.makeIcon(for: state, rawMouse: rawMouse)
+        items = Self.makeItems(for: state)
+        icon = Self.makeIcon(for: state)
     }
 }
 
@@ -38,21 +33,25 @@ private extension MenuModel {
         MenuItemModel(.separator)
     }
 
-    static func makeItems(for state: AppState, rawMouse: FeaturePresentation) -> [MenuItemModel] {
-        let notices = [rawMouse.notice].compactMap { $0 }.map { MenuItemModel(.info(title: $0)) }
+    static func makeItems(for state: AppState) -> [MenuItemModel] {
+        let presentations = state.features.map(\.presentation)
+        let notices = presentations.compactMap(\.notice).map { MenuItemModel(.info(title: $0)) }
         var items = [statusLine(state)] + notices + [separator]
-        let warnings = rawMouse.warnings + loginItemWarnings(state)
+        let warnings = presentations.flatMap(\.warnings) + loginItemWarnings(state)
         if !warnings.isEmpty {
             items += warnings + [separator]
         }
-        return items + rawMouseRows(state, rawMouse) + [separator] + footerRows(state)
+        return items + state.features.flatMap { featureRows($0, league: state.league) } + [separator]
+            + footerRows(state)
     }
 
-    static func makeIcon(for state: AppState, rawMouse: FeaturePresentation) -> IconState {
-        if rawMouse.activity == .attention || state.loginItemFailed {
+    /// Badge if anything needs attention, else filled while any feature changes the system (menu-ux.md §4).
+    static func makeIcon(for state: AppState) -> IconState {
+        let activities = state.features.map(\.presentation.activity)
+        if activities.contains(.attention) || state.loginItemFailed {
             return .error
         }
-        return rawMouse.activity == .active ? .holding : .idle
+        return activities.contains(.active) ? .holding : .idle
     }
 
     // MARK: Rows
@@ -77,15 +76,15 @@ private extension MenuModel {
         return []
     }
 
-    static func rawMouseRows(_ state: AppState, _ rawMouse: FeaturePresentation) -> [MenuItemModel] {
+    static func featureRows(_ row: FeatureRowState, league: LeagueState) -> [MenuItemModel] {
         let toggle = MenuItemModel(.toggle(
-            title: RawMouseMenuText.title,
-            subtitle: rawMouse.subtitle,
-            isOn: state.isRawMouseEnabled,
+            title: row.descriptor.title,
+            subtitle: featureSubtitle(row, league: league),
+            isOn: row.isEnabled,
             isEnabled: true,
-            action: .toggleRawMouse,
+            action: .toggle(row.descriptor.id),
         ))
-        return [toggle] + [rawMouse.alternate].compactMap { $0 }
+        return [toggle] + [row.presentation.alternate].compactMap { $0 }
     }
 
     static func footerRows(_ state: AppState) -> [MenuItemModel] {
@@ -104,6 +103,14 @@ private extension MenuModel {
             ),
             MenuItemModel(.standard(title: Text.quit, action: .quit, keyEquivalent: "q")),
         ]
+    }
+
+    /// The feature's own subtitle; without one, the explainer while off with no game.
+    static func featureSubtitle(_ row: FeatureRowState, league: LeagueState) -> String? {
+        if let subtitle = row.presentation.subtitle {
+            return subtitle
+        }
+        return !row.isEnabled && league.match == .notRunning ? row.descriptor.offSubtitle : nil
     }
 
     static func loginItemSubtitle(_ status: LoginItemStatus) -> String? {

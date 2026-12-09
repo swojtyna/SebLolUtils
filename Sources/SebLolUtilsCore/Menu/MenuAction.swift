@@ -1,10 +1,10 @@
-/// What a menu item does when clicked. The app layer maps each case to a controller or service call.
-public enum MenuAction: Equatable, Sendable, CaseIterable {
+/// What a menu item does when clicked. `AppController.perform(_:)` maps each case to the host or a service.
+public enum MenuAction: Equatable, Sendable {
 
-    case toggleRawMouse
+    /// Flip the feature's toggle (the user's wish).
+    case toggle(FeatureID)
+    case feature(FeatureID, FeatureCommand)
     case toggleLaunchAtLogin
-    case restoreNow
-    case retry
     case openLoginItemsSettings
     case copyDiagnostics
     case about

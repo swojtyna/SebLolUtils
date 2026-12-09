@@ -2,8 +2,11 @@
 /// status (menu-ux.md §3). Texts moved verbatim from v0.1's `MenuModel`.
 public enum RawMouseMenuText {
 
-    public static let title = "Raw Mouse in Game"
-    public static let offSubtitle = "Turns off acceleration during a match, restores it after"
+    public static let descriptor = FeatureDescriptor(
+        id: .rawMouse,
+        title: "Raw Mouse in Game",
+        offSubtitle: Text.offSubtitle,
+    )
 
     // MARK: - Public
 
@@ -29,6 +32,7 @@ private extension RawMouseMenuText {
 
     enum Text {
 
+        static let offSubtitle = "Turns off acceleration during a match, restores it after"
         static let restoredAfterCrash = "✓ Restored pointer settings after SebLolUtils quit unexpectedly"
         static let corruptRecord = "Saved pointer settings were unreadable · "
             + "replug the mouse or move the Tracking speed slider"
@@ -54,15 +58,17 @@ private extension RawMouseMenuText {
             .standard(title: Text.copyDiagnostics, action: .copyDiagnostics, keyEquivalent: nil),
             isAlternate: true,
         )
+        let retry = MenuAction.feature(.rawMouse, .retry)
         switch status {
         case .writeFailed:
-            return [MenuItemModel(.warning(title: Text.writeFailed, action: .retry)), diagnostics]
+            return [MenuItemModel(.warning(title: Text.writeFailed, action: retry)), diagnostics]
         case let .conflict(deviceName, suspectedApps):
             let writer = suspectedApps.isEmpty ? "Another app" : suspectedApps.joined(separator: ", ")
             let title = "⚠︎ \(writer) keeps changing \(deviceName) · Try Again"
-            return [MenuItemModel(.warning(title: title, action: .retry)), diagnostics]
+            return [MenuItemModel(.warning(title: title, action: retry)), diagnostics]
         case .restorePending:
-            return [MenuItemModel(.warning(title: Text.restorePending, action: .restoreNow))]
+            let restore = MenuAction.feature(.rawMouse, .restoreNow)
+            return [MenuItemModel(.warning(title: Text.restorePending, action: restore))]
         case .off, .waitingForGame, .active:
             return []
         }
@@ -73,7 +79,7 @@ private extension RawMouseMenuText {
             return nil
         }
         return MenuItemModel(
-            .standard(title: Text.restoreNow, action: .restoreNow, keyEquivalent: nil),
+            .standard(title: Text.restoreNow, action: .feature(.rawMouse, .restoreNow), keyEquivalent: nil),
             isAlternate: true,
         )
     }
@@ -91,7 +97,7 @@ private extension RawMouseMenuText {
 
     static func subtitle(isEnabled: Bool, status: RawMouseStatus, league: LeagueState) -> String {
         guard isEnabled else {
-            return league.match == .notRunning ? offSubtitle : "Off · your settings are untouched"
+            return league.match == .notRunning ? Text.offSubtitle : "Off · your settings are untouched"
         }
         switch status {
         case .active(let count):
