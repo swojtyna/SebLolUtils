@@ -26,12 +26,15 @@ struct UserDefaultsSettingsStoreTests {
     func persists() throws {
         let writer = try makeSUT()
         writer.setEnabled(true, for: .rawMouse)
+        writer.setConfirmed(.cursorRestore)
         writer.launchAtLogin = true
         writer.activationPolicy = .whileRunning
 
         let sut = try makeSUT()
 
         #expect(sut.isEnabled(.rawMouse))
+        #expect(sut.hasConfirmed(.cursorRestore))
+        #expect(!sut.hasConfirmed(.rawMouse))
         #expect(sut.launchAtLogin)
         #expect(sut.activationPolicy == .whileRunning)
         cleanUp()

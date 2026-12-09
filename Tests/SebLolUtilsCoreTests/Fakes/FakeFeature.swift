@@ -30,8 +30,19 @@ final class FakeFeature: Feature {
         }.first
     }
 
-    init(_ id: FeatureID, title: String? = nil, permissions: Set<Permission> = [], log: FakeFeatureLog? = nil) {
-        descriptor = FeatureDescriptor(id: id, title: title ?? id.rawValue, permissions: permissions)
+    init(
+        _ id: FeatureID,
+        title: String? = nil,
+        permissions: Set<Permission> = [],
+        confirmation: EnableConfirmation? = nil,
+        log: FakeFeatureLog? = nil,
+    ) {
+        descriptor = FeatureDescriptor(
+            id: id,
+            title: title ?? id.rawValue,
+            permissions: permissions,
+            enableConfirmation: confirmation,
+        )
         self.log = log
     }
 

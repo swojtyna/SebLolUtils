@@ -7,16 +7,24 @@ struct CursorRestoreMenuTextTests {
     private let inMatch = LeagueState(match: .frontmost, isClientOpen: true)
     private let noGame = LeagueState(match: .notRunning, isClientOpen: false)
 
-    @Test("Off: explains what it does and shows the risk note in plain words")
-    func offShowsRiskNote() {
+    @Test("Off: one short line; the risk lives in the enable alert, not in menu rows")
+    func offIsShort() {
         let sut = CursorRestoreMenuText.presentation(isEnabled: false, status: .idle, league: noGame)
 
-        #expect(sut.subtitle == "Presses A in the game when its cursor turns into the Mac arrow")
-        #expect(sut.options == [
-            MenuItemModel(.info(title: "Sends a fake key press to the game; Riot's anti-cheat stance is unknown")),
-            MenuItemModel(.info(title: "Your next left click becomes attack-move; may type \"a\" in chat")),
-        ])
+        #expect(sut.subtitle == "Experimental · presses A when the cursor resets")
+        #expect(sut.options.isEmpty)
         #expect(sut.activity == .idle)
+    }
+
+    @Test("Enable alert: Turn On / Cancel, names the synthetic key, anti-cheat, key position and rebinds")
+    func enableAlert() throws {
+        let alert = try #require(CursorRestoreMenuText.descriptor.enableConfirmation)
+
+        #expect(alert.confirmTitle == "Turn On")
+        #expect(alert.cancelTitle == "Cancel")
+        for phrase in ["fake \"A\" key press", "anti-cheat", "AZERTY", "attack-move", "rebound", "chat"] {
+            #expect(alert.message.contains(phrase), "missing: \(phrase)")
+        }
     }
 
     @Test("Watching: says so, no risk rows, icon untouched")

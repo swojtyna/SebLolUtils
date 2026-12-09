@@ -1,4 +1,5 @@
-/// Restore League Cursor in the menu: subtitle, risk note, warning and activity, as a pure function of its status.
+/// Restore League Cursor in the menu: subtitle, warning and activity, as a pure function of its status. The risk note
+/// is the enable alert, shown once before the first turn-on (R2 UX).
 public enum CursorRestoreMenuText {
 
     public static let descriptor = FeatureDescriptor(
@@ -6,6 +7,12 @@ public enum CursorRestoreMenuText {
         title: "Restore League Cursor",
         offSubtitle: nil,
         permissions: [.accessibility],
+        enableConfirmation: EnableConfirmation(
+            title: "Turn on Restore League Cursor?",
+            message: Text.alertMessage,
+            confirmTitle: "Turn On",
+            cancelTitle: "Cancel",
+        ),
     )
 
     // MARK: - Public
@@ -18,7 +25,7 @@ public enum CursorRestoreMenuText {
         FeaturePresentation(
             subtitle: subtitle(isEnabled: isEnabled, status: status, league: league),
             warnings: warnings(status),
-            options: isEnabled ? [] : riskNote,
+            options: [],
             activity: status == .stopped ? .attention : .idle,
         )
     }
@@ -30,18 +37,21 @@ private extension CursorRestoreMenuText {
 
     enum Text {
 
-        static let explainer = "Presses A in the game when its cursor turns into the Mac arrow"
-        static let riskInput = "Sends a fake key press to the game; Riot's anti-cheat stance is unknown"
-        static let riskSideEffects = "Your next left click becomes attack-move; may type \"a\" in chat"
+        static let explainer = "Experimental · presses A when the cursor resets"
+        static let alertMessage = """
+            Experimental. When the League cursor turns into the Mac arrow over the game window, this app sends \
+            one fake "A" key press to the game to bring it back. Riot's anti-cheat stance on that is unknown: \
+            use it at your own risk.
+
+            It presses the key in the A position: on AZERTY that is Q, and if you rebound attack-move the press \
+            does whatever that key does in your setup. Your next left click becomes attack-move, and the press \
+            may type "a" if chat is open.
+            """
         static let watching = "Watching the cursor · presses A when it turns into the arrow"
         static let stopped = "Stopped · pressing A didn't bring the League cursor back"
         static let stoppedWarning = "⚠︎ Cursor Restore stopped after 3 tries · Try Again"
         static let background = "Paused while the game is in the background"
         static let lobby = "Works when the match starts"
-    }
-
-    static var riskNote: [MenuItemModel] {
-        [MenuItemModel(.info(title: Text.riskInput)), MenuItemModel(.info(title: Text.riskSideEffects))]
     }
 
     static func warnings(_ status: CursorRestoreStatus) -> [MenuItemModel] {

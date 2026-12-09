@@ -5,6 +5,7 @@ final class FakeSettingsStore: SettingsStore {
     var launchAtLogin = false
     var activationPolicy: ActivationPolicy = .whileFrontmost
     private var enabled: Set<FeatureID> = []
+    private var confirmed: Set<FeatureID> = []
 
     func isEnabled(_ feature: FeatureID) -> Bool {
         enabled.contains(feature)
@@ -16,5 +17,13 @@ final class FakeSettingsStore: SettingsStore {
         } else {
             enabled.remove(feature)
         }
+    }
+
+    func hasConfirmed(_ feature: FeatureID) -> Bool {
+        confirmed.contains(feature)
+    }
+
+    func setConfirmed(_ feature: FeatureID) {
+        confirmed.insert(feature)
     }
 }
