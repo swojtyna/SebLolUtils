@@ -96,7 +96,7 @@ private extension AppModel {
     /// Application Support, or the per-user temp dir if it cannot be resolved: that survives a crash within the same
     /// boot, which is what boot-scoped recovery acts on.
     static func makeJournalDirectory() -> URL {
-        (try? JSONFileRecoveryStore.defaultDirectory(bundleID: bundleID))
+        (try? JSONFileJournal<RecoveryRecord>.defaultDirectory(bundleID: bundleID))
             ?? FileManager.default.temporaryDirectory.appendingPathComponent(bundleID, isDirectory: true)
     }
 

@@ -1,10 +1,10 @@
 import SebLolUtilsCore
 
-final class FakeRecoveryStore: RecoveryStore {
+final class FakeRawMouseJournal: Journal {
 
     // MARK: - Properties
 
-    var stored: RecoveryLoadResult
+    var stored: JournalLoadResult<RecoveryRecord>
     var failSaves = false
     /// Runs inside `clear()`, to check what happened before it.
     var onClear: (() -> Void)?
@@ -13,14 +13,14 @@ final class FakeRecoveryStore: RecoveryStore {
 
     // MARK: - Lifecycle
 
-    init(stored: RecoveryLoadResult = .none, log: FakeCallLog = FakeCallLog()) {
+    init(stored: JournalLoadResult<RecoveryRecord> = .none, log: FakeCallLog = FakeCallLog()) {
         self.stored = stored
         self.log = log
     }
 
-    // MARK: - RecoveryStore
+    // MARK: - Journal
 
-    func load() -> RecoveryLoadResult {
+    func load() -> JournalLoadResult<RecoveryRecord> {
         stored
     }
 
@@ -46,7 +46,7 @@ final class FakeRecoveryStore: RecoveryStore {
 
 // MARK: - Private
 
-private extension FakeRecoveryStore {
+private extension FakeRawMouseJournal {
 
     func note(_ call: FakeCall) {
         operations.append(call)

@@ -2,7 +2,7 @@ import Foundation
 import SebLolUtilsCore
 
 /// The fakes a `RawMouseController` test needs, sharing one call log. Default: mouse M1 at 98304, system 98304,
-/// game not running, boot "boot-1", empty store. The test creates it and passes `environment` to its makeSUT.
+/// game not running, boot "boot-1", empty journal. The test creates it and passes `environment` to its makeSUT.
 final class RawMouseFakes {
 
     static let systemValue: Int32 = 98_304
@@ -15,7 +15,7 @@ final class RawMouseFakes {
     let devices: FakePointerDeviceService
     let game: FakeGameMonitor
     let system: FakeSystemEvents
-    let store: FakeRecoveryStore
+    let journal: FakeRawMouseJournal
     let clock = FakeClock()
     let timer = FakeTimer()
     let logger = SpyLogSink()
@@ -26,7 +26,7 @@ final class RawMouseFakes {
             devices: devices,
             game: game,
             system: system,
-            store: store,
+            journal: journal,
             clock: clock,
             timer: timer,
             termination: termination,
@@ -36,7 +36,7 @@ final class RawMouseFakes {
 
     /// Devices in the stored record, or [] when nothing is stored.
     var recorded: [HeldDevice] {
-        guard case .record(let record) = store.stored else {
+        guard case .record(let record) = journal.stored else {
             return []
         }
         return record.devices
@@ -48,7 +48,7 @@ final class RawMouseFakes {
         mice: KeyValuePairs<PointerDevice, Int32?> = [m1: systemValue],
         system systemValue: Int32? = systemValue,
         game: GameState = .notRunning,
-        stored: RecoveryLoadResult = .none,
+        stored: JournalLoadResult<RecoveryRecord> = .none,
     ) {
         devices = FakePointerDeviceService(
             devices: mice.map(\.key),
@@ -58,7 +58,7 @@ final class RawMouseFakes {
         )
         self.game = FakeGameMonitor(state: game)
         system = FakeSystemEvents()
-        store = FakeRecoveryStore(stored: stored, log: log)
+        journal = FakeRawMouseJournal(stored: stored, log: log)
     }
 
     // MARK: - Public
@@ -72,7 +72,7 @@ final class RawMouseFakes {
         )
     }
 
-    static func record(_ entries: [HeldDevice], boot: String = "boot-1") -> RecoveryLoadResult {
+    static func record(_ entries: [HeldDevice], boot: String = "boot-1") -> JournalLoadResult<RecoveryRecord> {
         let updatedAt = Date(timeIntervalSinceReferenceDate: 0)
         return .record(RecoveryRecord(bootSessionID: boot, updatedAt: updatedAt, devices: entries))
     }
@@ -89,7 +89,7 @@ final class RawMouseFakes {
         return Array(devices.writes.dropFirst(count))
     }
 
-    /// Store operations and HID writes, in order, made while `action` runs.
+    /// Journal operations and HID writes, in order, made while `action` runs.
     func calls(during action: () -> Void) -> [FakeCall] {
         let count = log.calls.count
         action()

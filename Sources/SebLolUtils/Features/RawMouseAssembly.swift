@@ -10,7 +10,10 @@ enum RawMouseAssembly {
             devices: devices,
             game: shared.game,
             system: shared.systemEvents.child(),
-            store: JSONFileRecoveryStore(directory: shared.journalDirectory),
+            journal: JSONFileJournal<RecoveryRecord>(
+                directory: shared.journalDirectory,
+                fileName: RawMouseJournal.fileName,
+            ),
             clock: shared.clock,
             timer: DispatchRepeatingTimer(),
             termination: shared.termination.lease(),

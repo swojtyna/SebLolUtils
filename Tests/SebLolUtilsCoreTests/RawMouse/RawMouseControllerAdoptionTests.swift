@@ -59,7 +59,7 @@ struct RawMouseControllerAdoptionTests {
         let writes = fakes.writes { fakes.game.send(.notRunning) }
 
         #expect(writes.isEmpty)
-        #expect(fakes.store.stored == .none)
+        #expect(fakes.journal.stored == .none)
         #expect(sut.status == .waitingForGame)
     }
 

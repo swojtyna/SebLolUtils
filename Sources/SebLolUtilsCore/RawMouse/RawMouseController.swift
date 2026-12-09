@@ -18,6 +18,7 @@ public final class RawMouseController {
     public var onChange: (() -> Void)?
 
     private let env: RawMouseEnvironment
+    private let journal: RawMouseJournal
     private var isEnabled = false
     private var isLaunched = false
     private var isSleeping = false
@@ -44,6 +45,12 @@ public final class RawMouseController {
 
     public init(environment: RawMouseEnvironment, policy: ActivationPolicy = .whileFrontmost) {
         env = environment
+        journal = RawMouseJournal(
+            journal: environment.journal,
+            bootSessionID: environment.system.bootSessionID,
+            clock: environment.clock,
+            logger: environment.logger,
+        )
         self.policy = policy
     }
 
@@ -176,8 +183,7 @@ private extension RawMouseController {
 
     /// Returns true when a record from this boot was loaded as held state.
     func loadRecord() -> Bool {
-        let recovery = LaunchRecovery(store: env.store, bootSessionID: env.system.bootSessionID, logger: env.logger)
-        switch recovery.load() {
+        switch journal.load() {
         case .nothing:
             return false
         case .corruptMovedAside:
@@ -432,12 +438,7 @@ private extension RawMouseController {
     /// Saves the record entries, or clears the record when there are none. Returns false when the store failed.
     @discardableResult
     func persist() -> Bool {
-        RecoveryRecordWriter(
-            store: env.store,
-            bootSessionID: env.system.bootSessionID,
-            clock: env.clock,
-            logger: env.logger,
-        ).write(recordEntries)
+        journal.write(recordEntries)
     }
 
     func makeEntry(for device: PointerDevice, original: Int32) -> HeldDevice {

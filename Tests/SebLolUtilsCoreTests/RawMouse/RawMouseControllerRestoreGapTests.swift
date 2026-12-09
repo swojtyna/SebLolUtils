@@ -27,7 +27,7 @@ struct RawMouseControllerRestoreGapTests {
 
         #expect(fakes.devices.values[m1.id] == .some(system))
         #expect(fakes.termination.calls.last == true)
-        #expect(fakes.store.stored == .none)
+        #expect(fakes.journal.stored == .none)
         #expect(sut.status == .waitingForGame)
     }
 
@@ -46,7 +46,7 @@ struct RawMouseControllerRestoreGapTests {
         fakes.devices.emit(.added(m1))
 
         #expect(fakes.devices.values[m1.id] == .some(system))
-        #expect(fakes.store.stored == .none)
+        #expect(fakes.journal.stored == .none)
         #expect(sut.status == .waitingForGame)
     }
 
@@ -79,7 +79,7 @@ struct RawMouseControllerRestoreGapTests {
         let writes = fakes.writes { fakes.devices.emit(.added(m1)) }
 
         #expect(writes.isEmpty)
-        #expect(fakes.store.stored == .none)
+        #expect(fakes.journal.stored == .none)
         #expect(sut.status == .waitingForGame)
     }
 

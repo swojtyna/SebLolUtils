@@ -3,8 +3,8 @@ import SebLolUtilsCore
 import SebLolUtilsSystem
 import Testing
 
-@Suite("JSON file recovery store")
-struct JSONFileRecoveryStoreTests {
+@Suite("Raw Mouse journal file (v0.1 format)")
+struct RawMouseJournalFileTests {
 
     // MARK: - Properties
 
@@ -123,6 +123,28 @@ struct JSONFileRecoveryStoreTests {
         cleanUp()
     }
 
+    @Test("A v0.1 file round-trips through RawMouseJournal: recovered as held, written back byte for byte")
+    func versionOneRoundTripThroughRawMouseJournal() throws {
+        let file = makeSUT()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data(Self.versionOneFile.utf8).write(to: file.fileURL)
+        let sut = RawMouseJournal(
+            journal: file,
+            bootSessionID: "boot-A",
+            clock: FixedClock(now: Date(timeIntervalSince1970: 1_796_829_000)),
+            logger: NoopLogSink(),
+        )
+
+        let loaded = sut.load()
+        try FileManager.default.removeItem(at: file.fileURL)
+        let written = sut.write(Self.record().devices)
+
+        #expect(loaded == .held(Self.record().devices))
+        #expect(written)
+        #expect(try String(contentsOf: file.fileURL, encoding: .utf8) == Self.versionOneFile)
+        cleanUp()
+    }
+
     @Test("Clear removes the file and is a no-op when nothing is stored")
     func clear() throws {
         let sut = makeSUT()
@@ -139,10 +161,14 @@ struct JSONFileRecoveryStoreTests {
 
 // MARK: - Private
 
-private extension JSONFileRecoveryStoreTests {
+private extension RawMouseJournalFileTests {
 
-    func makeSUT() -> JSONFileRecoveryStore {
-        JSONFileRecoveryStore(directory: directory, now: { Date(timeIntervalSince1970: 1_796_829_000) })
+    func makeSUT() -> JSONFileJournal<RecoveryRecord> {
+        JSONFileJournal(
+            directory: directory,
+            fileName: RawMouseJournal.fileName,
+            now: { Date(timeIntervalSince1970: 1_796_829_000) },
+        )
     }
 
     func cleanUp() {

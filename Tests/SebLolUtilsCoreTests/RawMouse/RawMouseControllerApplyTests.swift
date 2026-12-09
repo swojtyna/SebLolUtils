@@ -49,7 +49,7 @@ struct RawMouseControllerApplyTests {
         let calls = fakes.calls { fakes.game.send(.notRunning) }
 
         #expect(calls == [.write(system, m1.id), .clear])
-        #expect(fakes.store.stored == .none)
+        #expect(fakes.journal.stored == .none)
         #expect(!fakes.timer.isRunning)
         #expect(sut.status == .waitingForGame)
     }
@@ -116,7 +116,7 @@ struct RawMouseControllerApplyTests {
         let calls = fakes.calls { sut.shutdown() }
 
         #expect(calls == [.write(system, m1.id), .clear])
-        #expect(fakes.store.stored == .none)
+        #expect(fakes.journal.stored == .none)
     }
 
     @Test("The record is cleared only after the device reads its restored value (never clear before restore)")
@@ -125,7 +125,7 @@ struct RawMouseControllerApplyTests {
         let sut = makeSUT(fakes)
         fakes.game.send(.frontmost)
         var valuesAtClear: [Int32?] = []
-        fakes.store.onClear = { valuesAtClear.append(fakes.devices.acceleration(of: m1.id)) }
+        fakes.journal.onClear = { valuesAtClear.append(fakes.devices.acceleration(of: m1.id)) }
 
         fakes.game.send(.notRunning)
 

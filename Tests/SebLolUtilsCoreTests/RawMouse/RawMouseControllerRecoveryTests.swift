@@ -16,7 +16,7 @@ struct RawMouseControllerRecoveryTests {
         let calls = fakes.calls { sut.launch() }
 
         #expect(calls == [.write(system, m1.id), .clear])
-        #expect(fakes.store.stored == .none)
+        #expect(fakes.journal.stored == .none)
         #expect(sut.recoveryNotice == .restoredAfterCrash)
     }
 
@@ -83,7 +83,7 @@ struct RawMouseControllerRecoveryTests {
         let writes = fakes.writes { sut.launch() }
 
         #expect(writes.isEmpty)
-        #expect(fakes.store.stored == .none)
+        #expect(fakes.journal.stored == .none)
     }
 
     @Test("15. Corrupt record is moved aside, nothing written, normal operation continues")
@@ -134,7 +134,7 @@ private extension RawMouseControllerRecoveryTests {
         return sut
     }
 
-    func storedM1(boot: String = "boot-1") -> RecoveryLoadResult {
+    func storedM1(boot: String = "boot-1") -> JournalLoadResult<RecoveryRecord> {
         RawMouseFakes.record([RawMouseFakes.entry(m1, original: system)], boot: boot)
     }
 }
