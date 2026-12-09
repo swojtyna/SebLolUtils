@@ -155,3 +155,7 @@ decision, USD 99/yr). macOS 26: user may have to allow the app under System Sett
   CGPreflightPostEventAccess. The risk is shown once in a Turn On / Cancel alert on first enable (mentions key position:
   AZERTY or rebound attack-move send a different action). Cursor Lock, Cursor Restore and System Shortcuts use
   `FeatureContext.isDesiredWhileFrontmost` regardless of the hidden activation policy.
+- **ADR-026 (2026-12-09, R2 F3b) Grouped menu + welcome window.** Features declare a `FeatureGroup`; menu sections
+  Mouse / Stop macOS interrupting / Experimental; subtitles ≤ 45 chars (MenuTextLengthTests). First launch shows a
+  one-screen welcome window (WelcomePolicy/WelcomeContent in Core, AppShell.showWelcome); launching a second copy posts
+  a bundle-scoped distributed notification so the running copy shows the welcome window, then the second copy quits.
