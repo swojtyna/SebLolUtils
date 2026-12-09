@@ -149,3 +149,9 @@ decision, USD 99/yr). macOS 26: user may have to allow the app under System Sett
   client (LeagueClientUx) or GameClient is running but GameClient is not frontmost (lobby/champ select), keep off for
   the whole League session, restore after both have exited. If the feature is toggled on (or retried) mid-match, defer
   until the match is not frontmost. Avoids Dock restarts kicking a fullscreen match out of its Space.
+- **ADR-025 (2026-12-09, R2 F1) Cursor Restore safeguards tightened.** Polls count only while the pointer is over the
+  game window and below a 40 pt menu-bar strip (outside = unknown); right before a press the live frontmost pid and the
+  top window under the pointer must belong to GameClient (no Screen Recording needed); post-event access checked with
+  CGPreflightPostEventAccess. The risk is shown once in a Turn On / Cancel alert on first enable (mentions key position:
+  AZERTY or rebound attack-move send a different action). Cursor Lock, Cursor Restore and System Shortcuts use
+  `FeatureContext.isDesiredWhileFrontmost` regardless of the hidden activation policy.
