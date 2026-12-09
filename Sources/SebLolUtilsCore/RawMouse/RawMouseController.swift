@@ -28,6 +28,9 @@ public final class RawMouseController {
     private var held: [HeldDevice] = []
     /// Devices that already read -1 with no record: the user's own choice, never touched this session.
     private var ignored: Set<PointerDeviceID> = []
+    /// Last entry of every device this app wrote -1 to (registry ids are unique within a boot). Such a device reading
+    /// -1 without an entry is ours, never the user's choice.
+    private var written: [PointerDeviceID: HeldDevice] = [:]
     private var conflicts = ConflictTracker()
     private var lastHoldFailed = false
 
@@ -162,6 +165,7 @@ private extension RawMouseController {
                 return false
             }
             held = record.devices
+            held.forEach { written[$0.deviceID] = $0 }
             return !held.isEmpty
         }
     }
@@ -193,7 +197,7 @@ private extension RawMouseController {
             return true
         }
         guard current != Self.rawValue else {
-            ignored.insert(device.id)
+            adoptOrIgnore(device.id)
             return true
         }
         held.append(makeEntry(for: device, original: current))
@@ -214,19 +218,39 @@ private extension RawMouseController {
         return persistThenWriteRaw(held[index].deviceID)
     }
 
-    /// Write-ahead: the record holds the entry before the HID write. On failure the entry is dropped again.
+    /// A device at -1 with no entry: ours if this app wrote it this boot (re-adopt its last entry), else the user's.
+    func adoptOrIgnore(_ id: PointerDeviceID) {
+        guard let entry = written[id] else {
+            ignored.insert(id)
+            return
+        }
+        held.append(entry)
+        persist()
+    }
+
+    /// Write-ahead: the record holds the entry before the HID write. When the write reports failure the device is read
+    /// again: at -1 it landed after all; unreadable keeps the entry (it may be ours); any other value drops it.
     func persistThenWriteRaw(_ id: PointerDeviceID) -> Bool {
         guard persist() else {
             removeHeld(id)
             return false
         }
-        guard env.devices.setAcceleration(Self.rawValue, of: id) else {
-            env.logger?.log(.error, "Raw Mouse: writing -1 failed")
+        if let index = heldIndex(of: id) {
+            written[id] = held[index]
+        }
+        if env.devices.setAcceleration(Self.rawValue, of: id) {
+            return true
+        }
+        env.logger?.log(.error, "Raw Mouse: writing -1 failed")
+        let current = env.devices.acceleration(of: id)
+        if current == Self.rawValue {
+            return true
+        }
+        if current != nil {
             removeHeld(id)
             persist()
-            return false
         }
-        return true
+        return false
     }
 
     func dropVanished(present: Set<PointerDeviceID>) {

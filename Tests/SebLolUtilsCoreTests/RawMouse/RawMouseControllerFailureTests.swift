@@ -6,6 +6,7 @@ import Testing
 struct RawMouseControllerFailureTests {
 
     private let m1 = RawMouseFakes.m1
+    private let m2 = RawMouseFakes.m2
     private let system = RawMouseFakes.systemValue
 
     @Test("23. Writing -1 fails: entry saved then removed, writeFailed, next tick retries")
@@ -28,6 +29,42 @@ struct RawMouseControllerFailureTests {
         #expect(status == .writeFailed)
         #expect(retryWrites == [.write(-1, m1.id)])
         #expect(sut.status == .active(deviceCount: 1))
+    }
+
+    @Test("A write reported as failed that still landed keeps the entry and is restored after the match")
+    func writeLandsButReportsFailure() {
+        let fakes = RawMouseFakes()
+        let sut = makeSUT(fakes)
+        fakes.devices.misreportWrites = [m1.id]
+
+        fakes.game.send(.frontmost)
+        let recorded = fakes.recorded
+        fakes.devices.misreportWrites = []
+        fakes.timer.fire()
+        let endWrites = fakes.writes { fakes.game.send(.notRunning) }
+
+        #expect(recorded == [RawMouseFakes.entry(m1, original: system)])
+        #expect(endWrites == [.write(system, m1.id)])
+        #expect(fakes.store.stored == .none)
+        #expect(sut.status == .waitingForGame)
+    }
+
+    @Test("A device this app wrote is never ignored when it reads -1 without an entry")
+    func writtenDeviceNeverIgnored() {
+        let fakes = RawMouseFakes(mice: [m1: system, m2: system])
+        let sut = makeSUT(fakes)
+        fakes.game.send(.frontmost)
+        for _ in 0 ..< 3 {
+            fakes.devices.devices = [m2]
+            fakes.timer.fire()
+        }
+        fakes.devices.devices = [m1, m2]
+        fakes.timer.fire()
+
+        let endWrites = fakes.writes { fakes.game.send(.notRunning) }
+
+        #expect(endWrites.contains(.write(system, m1.id)))
+        #expect(sut.status == .waitingForGame)
     }
 
     @Test("A failing save prevents the HID write")

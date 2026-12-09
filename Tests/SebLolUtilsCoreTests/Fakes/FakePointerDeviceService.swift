@@ -9,6 +9,8 @@ final class FakePointerDeviceService: PointerDeviceService {
     var values: [PointerDeviceID: Int32?]
     var system: Int32?
     var failWrites: Set<PointerDeviceID> = []
+    /// Writes that land but report failure (the read-back saw a stale value).
+    var misreportWrites: Set<PointerDeviceID> = []
     var onEvent: ((PointerDeviceEvent) -> Void)?
     private(set) var writes: [FakeCall] = []
     private let log: FakeCallLog
@@ -45,7 +47,7 @@ final class FakePointerDeviceService: PointerDeviceService {
             return false
         }
         values[id] = value
-        return true
+        return !misreportWrites.contains(id)
     }
 
     func systemAcceleration() -> Int32? {
