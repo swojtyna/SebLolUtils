@@ -36,10 +36,16 @@ struct MenuItemView: View {
 
 private extension MenuItemView {
 
+    enum Constants {
+
+        static let gameSymbol = "gamecontroller"
+    }
+
+    /// An SF Symbol, never the game's own icon: reading it would load resources from the game bundle (rule 2).
     @ViewBuilder
     func statusLine(_ title: String, showsGameIcon: Bool) -> some View {
-        if showsGameIcon, let icon = LeagueIcon.image() {
-            Label { Text(title) } icon: { Image(nsImage: icon) }
+        if showsGameIcon {
+            Label(title, systemImage: Constants.gameSymbol)
         } else {
             Text(title)
         }
