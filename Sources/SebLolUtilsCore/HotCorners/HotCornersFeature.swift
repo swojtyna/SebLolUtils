@@ -1,10 +1,12 @@
-/// Disable Hot Corners: zeroes every corner with an action for the whole game run (match client launched → exited,
-/// not per focus, so ⌘Tab never restarts the Dock) and puts the originals back afterwards. One Dock restart each way,
-/// none when nothing changes. Spec: `.ai/research/match-profile.md` A, ADR-018.
+/// Disable Hot Corners: zeroes every corner with an action for the whole League session (League client or match
+/// client running, not per focus, so ⌘Tab never restarts the Dock) and puts the originals back after both have
+/// exited. One Dock restart each way, none when nothing changes. Spec: `.ai/research/match-profile.md` A, ADR-018.
 ///
-/// Rules: the journal is saved before any write; a corner is restored only while it still reads what the feature
-/// wrote (a corner the user changed during the game is left alone); the journal survives reboots; a run that is
-/// still going after a crash is adopted, otherwise the originals are given back on the next launch.
+/// Rules: the Dock is never restarted while the match is frontmost (ADR-024: a restart can throw a fullscreen match
+/// out of its Space), so apply, restore, Try Again and Restore Now wait until the match is not in front; only quitting
+/// the app restores at once. The journal is saved before any write; a corner is restored only while it still reads
+/// what the feature wrote (a corner the user changed during the game is left alone); the journal survives reboots; a
+/// session that is still going after a crash is adopted, otherwise the originals are given back on the next launch.
 @MainActor
 public final class HotCornersFeature: Feature {
 
@@ -25,6 +27,8 @@ public final class HotCornersFeature: Feature {
     /// Originals of the corners disabled this run; non-nil while applied (empty = nothing needed disabling).
     private var held: [HotCornerOriginal]?
     private var failure: HotCornersStatus?
+    /// A crash record whose restore had to wait for the match: show the notice once it is given back.
+    private var isRecoveryDeferred = false
 
     // MARK: - Lifecycle
 
@@ -46,12 +50,15 @@ public final class HotCornersFeature: Feature {
             return failure
         }
         if let held {
-            return .active(count: held.count)
+            return isHoldWanted(context) ? .active(count: held.count) : .restoreDeferred(count: held.count)
         }
         guard context.isEnabled else {
             return .off
         }
-        return setting.isReleased && isRunGoing(context) ? .paused : .waitingForGame
+        if setting.isReleased && isSessionGoing(context) {
+            return .paused
+        }
+        return isSessionWanted(context) && !canRestartDock(context) ? .applyDeferred : .waitingForGame
     }
 
     // MARK: - Feature
@@ -66,16 +73,16 @@ public final class HotCornersFeature: Feature {
     public func reconcile(_ context: FeatureContext) {
         let before = status
         self.context = context
-        if !isRunWanted(context) {
+        if !isSessionWanted(context) {
             setting.endRelease()
             if failure == .applyFailed || failure == .managed {
                 failure = nil
             }
         }
-        if isRunWanted(context), !setting.isReleased {
+        if isHoldWanted(context) {
             apply()
         } else {
-            restore(restartingDock: true)
+            restore()
         }
         notifyIfChanged(from: before)
     }
@@ -87,12 +94,12 @@ public final class HotCornersFeature: Feature {
             setting.endRelease()
             reconcile(context)
         case .restoreNow:
-            if isRunGoing(context) {
+            if isSessionGoing(context) {
                 setting.releaseUntilRunEnds()
             } else {
                 setting.endRelease()
             }
-            restore(restartingDock: true)
+            restore()
         case .clearNotice:
             setting.clearNotice()
         case .toggleOption:
@@ -121,7 +128,7 @@ public final class HotCornersFeature: Feature {
 
     public func shutdown() {
         context.isTerminating = true
-        restore(restartingDock: true)
+        restore()
     }
 }
 
@@ -129,31 +136,47 @@ public final class HotCornersFeature: Feature {
 
 private extension HotCornersFeature {
 
-    /// The match client runs, whether in front or not (`whileRunning` regardless of the app-wide policy).
-    func isRunGoing(_ context: FeatureContext) -> Bool {
-        context.league.match != .notRunning
+    /// The League client or the match client runs, the match in front or not (regardless of the app-wide policy).
+    func isSessionGoing(_ context: FeatureContext) -> Bool {
+        context.league.match != .notRunning || context.league.isClientOpen
     }
 
-    /// Sleep and session switches keep the run going: the Dock preferences belong to this user and need no restore.
-    func isRunWanted(_ context: FeatureContext) -> Bool {
-        context.isEnabled && context.hasPermissions && isRunGoing(context) && !context.isTerminating
+    /// Sleep and session switches keep the session going: the Dock preferences belong to this user and need no
+    /// restore.
+    func isSessionWanted(_ context: FeatureContext) -> Bool {
+        context.isEnabled && context.hasPermissions && isSessionGoing(context) && !context.isTerminating
+    }
+
+    func isHoldWanted(_ context: FeatureContext) -> Bool {
+        isSessionWanted(context) && !setting.isReleased
+    }
+
+    /// ADR-024: no Dock restart while the match is frontmost, except when the app quits.
+    func canRestartDock(_ context: FeatureContext) -> Bool {
+        context.league.match != .frontmost || context.isTerminating
     }
 
     func recover(_ record: HotCornersRecord) {
         held = record.originals
-        if isRunWanted(context) {
+        if isSessionWanted(context) {
             setting.setHolding(true)
-            env.logger.log(.info, "Hot Corners: adopted the run that was going when the app quit")
+            env.logger.log(.info, "Hot Corners: adopted the session that was going when the app quit")
             return
         }
-        restore(restartingDock: true)
+        guard canRestartDock(context) else {
+            setting.setHolding(true)
+            isRecoveryDeferred = true
+            env.logger.log(.info, "Hot Corners: restore after a crash waits until the match is not in front")
+            return
+        }
+        restore()
         if held == nil {
             setting.show(.restoredAfterCrash)
         }
     }
 
     func apply() {
-        guard held == nil, failure == nil else {
+        guard held == nil, failure == nil, canRestartDock(context) else {
             return
         }
         if env.corners.isManaged() {
@@ -194,6 +217,14 @@ private extension HotCornersFeature {
         env.logger.log(.info, "Hot Corners: disabled \(originals.count) corner(s)")
     }
 
+    /// Gives the originals back with one Dock restart; waits while the match is frontmost (ADR-024).
+    func restore() {
+        guard held?.isEmpty == true || canRestartDock(context) else {
+            return
+        }
+        restore(restartingDock: true)
+    }
+
     func restore(restartingDock: Bool) {
         guard let originals = held else {
             return
@@ -231,6 +262,10 @@ private extension HotCornersFeature {
         held = nil
         if failure == .restorePending {
             failure = nil
+        }
+        if isRecoveryDeferred {
+            isRecoveryDeferred = false
+            setting.show(.restoredAfterCrash)
         }
     }
 

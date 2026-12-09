@@ -42,22 +42,33 @@ private extension HotCornersMenuText {
     }
 
     static func subtitle(isEnabled: Bool, status: HotCornersStatus, league: LeagueState) -> String {
+        if case .restoreDeferred = status {
+            return subtitle(status)
+        }
         guard isEnabled else {
             return league.match == .notRunning ? Text.offSubtitle : "Off · your Hot Corners are untouched"
         }
+        return subtitle(status)
+    }
+
+    static func subtitle(_ status: HotCornersStatus) -> String {
         switch status {
         case .active(let count):
-            return count > 0 ? "Hot Corners off · back when League quits" : "No Hot Corners set"
+            count > 0 ? "Hot Corners off · back when League quits" : "No Hot Corners set"
+        case .applyDeferred:
+            "Turns them off after this match"
+        case .restoreDeferred:
+            "Restores them after this match"
         case .paused:
-            return "Restored · off again next time League starts"
+            "Restored · off again next time League starts"
         case .managed:
-            return "Managed by your organization · not changed"
+            "Managed by your organization · not changed"
         case .applyFailed:
-            return "Failed – your Hot Corners are unchanged"
+            "Failed – your Hot Corners are unchanged"
         case .restorePending:
-            return "Restore pending"
+            "Restore pending"
         case .off, .waitingForGame:
-            return "Turns them off when a match starts"
+            "Turns them off when League opens"
         }
     }
 
@@ -67,7 +78,7 @@ private extension HotCornersMenuText {
             [MenuItemModel(.warning(title: Text.applyFailed, action: .feature(.hotCorners, .retry)))]
         case .restorePending:
             [MenuItemModel(.warning(title: Text.restorePending, action: .feature(.hotCorners, .restoreNow)))]
-        case .off, .waitingForGame, .paused, .active, .managed:
+        case .off, .waitingForGame, .applyDeferred, .paused, .active, .restoreDeferred, .managed:
             []
         }
     }
@@ -99,7 +110,9 @@ private extension HotCornersMenuText {
             .attention
         case .active(let count) where count > 0:
             .active
-        case .off, .waitingForGame, .paused, .active, .managed:
+        case .restoreDeferred:
+            .active
+        case .off, .waitingForGame, .applyDeferred, .paused, .active, .managed:
             .idle
         }
     }

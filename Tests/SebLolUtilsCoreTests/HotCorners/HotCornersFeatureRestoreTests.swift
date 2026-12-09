@@ -10,7 +10,7 @@ struct HotCornersFeatureRestoreTests {
     func gameQuits() {
         let fakes = HotCornersFakes([.bottomRight: missionControl])
         let sut = makeSUT(fakes)
-        sut.reconcile(HotCornersFakes.inGame)
+        sut.reconcile(HotCornersFakes.lobby)
 
         sut.reconcile(HotCornersFakes.gameOver)
 
@@ -25,7 +25,7 @@ struct HotCornersFeatureRestoreTests {
     func absentCornerUntouched() {
         let fakes = HotCornersFakes([.bottomRight: missionControl])
         let sut = makeSUT(fakes)
-        sut.reconcile(HotCornersFakes.inGame)
+        sut.reconcile(HotCornersFakes.lobby)
 
         sut.reconcile(HotCornersFakes.gameOver)
 
@@ -38,7 +38,7 @@ struct HotCornersFeatureRestoreTests {
         let desktop = HotCornerSetting(action: 4, modifier: 0)
         let fakes = HotCornersFakes([.bottomRight: missionControl])
         let sut = makeSUT(fakes)
-        sut.reconcile(HotCornersFakes.inGame)
+        sut.reconcile(HotCornersFakes.lobby)
         fakes.corners.current[.bottomRight] = desktop
 
         sut.reconcile(HotCornersFakes.gameOver)
@@ -49,11 +49,11 @@ struct HotCornersFeatureRestoreTests {
         #expect(fakes.journaled == nil)
     }
 
-    @Test("A corner the user added during the game is not zeroed when the game moves to the front again")
+    @Test("A corner the user added during the session is not zeroed when the game moves to the front again")
     func userAddedCornerKept() {
         let fakes = HotCornersFakes([.bottomRight: missionControl])
         let sut = makeSUT(fakes)
-        sut.reconcile(HotCornersFakes.inGame)
+        sut.reconcile(HotCornersFakes.lobby)
         fakes.corners.current[.topLeft] = missionControl
 
         sut.reconcile(HotCornersFakes.inBackground)
@@ -62,32 +62,32 @@ struct HotCornersFeatureRestoreTests {
         #expect(fakes.corners.current[.topLeft] == missionControl)
     }
 
-    @Test("Toggle off mid-game restores at once; on again re-applies")
+    @Test("Toggle off in the lobby restores at once; on again re-applies")
     func toggleOffMidGame() {
         let fakes = HotCornersFakes([.bottomRight: missionControl])
         let sut = makeSUT(fakes)
-        sut.reconcile(HotCornersFakes.inGame)
+        sut.reconcile(HotCornersFakes.lobby)
 
-        sut.reconcile(FeatureContext(league: HotCornersFakes.inGame.league))
+        sut.reconcile(FeatureContext(league: HotCornersFakes.lobby.league))
         let afterOff = fakes.corners.current[.bottomRight]
-        sut.reconcile(HotCornersFakes.inGame)
+        sut.reconcile(HotCornersFakes.lobby)
 
         #expect(afterOff == missionControl)
         #expect(fakes.corners.current[.bottomRight] == .disabled)
         #expect(fakes.dock.restarts == 3)
     }
 
-    @Test("Restore Now gives back during the game and stays paused until League quits")
+    @Test("Restore Now gives back during the session and stays paused until League quits")
     func restoreNow() {
         let fakes = HotCornersFakes([.bottomRight: missionControl])
         let sut = makeSUT(fakes)
-        sut.reconcile(HotCornersFakes.inGame)
+        sut.reconcile(HotCornersFakes.lobby)
 
         sut.perform(.restoreNow)
-        sut.reconcile(HotCornersFakes.inGame)
+        sut.reconcile(HotCornersFakes.lobby)
         let paused = sut.status
         sut.reconcile(HotCornersFakes.gameOver)
-        sut.reconcile(HotCornersFakes.inGame)
+        sut.reconcile(HotCornersFakes.lobby)
 
         #expect(paused == .paused)
         #expect(fakes.dock.restarts == 3)
@@ -98,7 +98,7 @@ struct HotCornersFeatureRestoreTests {
     func restoreFails() {
         let fakes = HotCornersFakes([.bottomRight: missionControl])
         let sut = makeSUT(fakes)
-        sut.reconcile(HotCornersFakes.inGame)
+        sut.reconcile(HotCornersFakes.lobby)
         fakes.corners.failWrites = true
 
         sut.reconcile(HotCornersFakes.gameOver)
@@ -119,8 +119,8 @@ struct HotCornersFeatureRestoreTests {
         let failing = HotCornersFakes([.bottomRight: missionControl])
         let first = makeSUT(restored)
         let second = makeSUT(failing)
-        first.reconcile(HotCornersFakes.inGame)
-        second.reconcile(HotCornersFakes.inGame)
+        first.reconcile(HotCornersFakes.lobby)
+        second.reconcile(HotCornersFakes.lobby)
         failing.corners.failWrites = true
 
         first.shutdown()

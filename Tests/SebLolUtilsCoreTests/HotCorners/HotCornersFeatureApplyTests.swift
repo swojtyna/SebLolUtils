@@ -11,7 +11,7 @@ struct HotCornersFeatureApplyTests {
         let fakes = HotCornersFakes([.bottomRight: HotCornersFakes.noAction])
         let sut = makeSUT(fakes)
 
-        sut.reconcile(HotCornersFakes.inGame)
+        sut.reconcile(HotCornersFakes.lobby)
 
         #expect(fakes.corners.writes.isEmpty)
         #expect(fakes.dock.restarts == 0)
@@ -26,7 +26,7 @@ struct HotCornersFeatureApplyTests {
         fakes.corners.onWrite = { journaledAtWrite = fakes.journaled }
         let sut = makeSUT(fakes)
 
-        sut.reconcile(HotCornersFakes.inGame)
+        sut.reconcile(HotCornersFakes.lobby)
 
         #expect(journaledAtWrite == [HotCornerOriginal(corner: .bottomRight, setting: missionControl)])
         #expect(fakes.corners.current[.bottomRight] == .disabled)
@@ -45,21 +45,22 @@ struct HotCornersFeatureApplyTests {
         ])
         let sut = makeSUT(fakes)
 
-        sut.reconcile(HotCornersFakes.inGame)
+        sut.reconcile(HotCornersFakes.lobby)
 
         #expect(fakes.corners.writes == [[HotCorner.topLeft: HotCornerSetting.disabled, .bottomRight: .disabled]])
         #expect(fakes.dock.restarts == 1)
     }
 
-    @Test("Whole game run: ⌘Tab out and back, or the same context again, writes nothing and keeps the Dock")
+    @Test("Whole League session: the match, ⌘Tab out and back, or the same context again write nothing more")
     func wholeRun() {
         let fakes = HotCornersFakes([.bottomRight: missionControl])
         let sut = makeSUT(fakes)
 
+        sut.reconcile(HotCornersFakes.lobby)
         sut.reconcile(HotCornersFakes.inGame)
         sut.reconcile(HotCornersFakes.inBackground)
         sut.reconcile(HotCornersFakes.inGame)
-        sut.reconcile(HotCornersFakes.inGame)
+        sut.reconcile(HotCornersFakes.lobby)
 
         #expect(fakes.corners.writes.count == 1)
         #expect(fakes.dock.restarts == 1)
@@ -75,18 +76,18 @@ struct HotCornersFeatureApplyTests {
         #expect(sut.status == .active(count: 1))
     }
 
-    @Test("Lobby or toggle off: nothing applied; Mac at rest or session switch: a held run stays held")
+    @Test("No League or toggle off: nothing applied; Mac at rest or session switch: a held session stays held")
     func notApplied() {
         let fakes = HotCornersFakes([.bottomRight: missionControl])
         let sut = makeSUT(fakes)
-        var asleep = HotCornersFakes.inGame
+        var asleep = HotCornersFakes.lobby
         asleep.isSleeping = true
         asleep.isSessionActive = false
 
         sut.reconcile(HotCornersFakes.gameOver)
-        sut.reconcile(FeatureContext(league: HotCornersFakes.inGame.league))
+        sut.reconcile(FeatureContext(league: HotCornersFakes.lobby.league))
         let writesBefore = fakes.corners.writes.count
-        sut.reconcile(HotCornersFakes.inGame)
+        sut.reconcile(HotCornersFakes.lobby)
         sut.reconcile(asleep)
 
         #expect(writesBefore == 0)
@@ -100,13 +101,13 @@ struct HotCornersFeatureApplyTests {
         fakes.journal.failSave = true
         let sut = makeSUT(fakes)
 
-        sut.reconcile(HotCornersFakes.inGame)
+        sut.reconcile(HotCornersFakes.lobby)
         sut.reconcile(HotCornersFakes.inBackground)
 
         #expect(fakes.corners.writes.isEmpty)
         #expect(fakes.dock.restarts == 0)
         #expect(sut.status == .applyFailed)
-        #expect(sut.presentation(for: HotCornersFakes.inGame).warnings.count == 1)
+        #expect(sut.presentation(for: HotCornersFakes.lobby).warnings.count == 1)
 
         fakes.journal.failSave = false
         sut.perform(.retry)
@@ -120,7 +121,7 @@ struct HotCornersFeatureApplyTests {
         fakes.corners.failWrites = true
         let sut = makeSUT(fakes)
 
-        sut.reconcile(HotCornersFakes.inGame)
+        sut.reconcile(HotCornersFakes.lobby)
 
         #expect(fakes.corners.current[.bottomRight] == missionControl)
         #expect(fakes.dock.restarts == 0)
@@ -135,7 +136,7 @@ struct HotCornersFeatureApplyTests {
         fakes.corners.managed = true
         let sut = makeSUT(fakes)
 
-        sut.reconcile(HotCornersFakes.inGame)
+        sut.reconcile(HotCornersFakes.lobby)
         let during = sut.status
         sut.reconcile(HotCornersFakes.gameOver)
 
@@ -149,7 +150,7 @@ struct HotCornersFeatureApplyTests {
     func diagnostics() {
         let fakes = HotCornersFakes([.bottomRight: missionControl])
         let sut = makeSUT(fakes)
-        sut.reconcile(HotCornersFakes.inGame)
+        sut.reconcile(HotCornersFakes.lobby)
 
         let lines = sut.diagnostics()
 
