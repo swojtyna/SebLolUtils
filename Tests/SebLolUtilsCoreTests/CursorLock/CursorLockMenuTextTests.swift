@@ -1,0 +1,99 @@
+import SebLolUtilsCore
+import Testing
+
+@Suite("Cursor Lock: menu text")
+struct CursorLockMenuTextTests {
+
+    private let display = CursorLockFixture.displayA
+    private let match = CursorLockFixture.match
+
+    @Test("The area row names the source, size and display")
+    func areaTitles() {
+        let window = DetectedWindow(frame: display.bounds, mode: .displaySized)
+        let detected = LockAreaResolver.resolve(.gameWindow, window: window, displays: [display])
+        let preset = LockAreaSetting(kind: .size(width: 1600, height: 900, anchor: .centered))
+        let custom = LockAreaSetting(kind: .size(width: 1500, height: 900, anchor: .centered), displayID: "A")
+
+        let detectedTitle = CursorLockMenuText.areaTitle(setting: .gameWindow, area: detected)
+
+        #expect(detectedTitle == "Lock Area: Game window 1920×1080 on DELL A")
+        #expect(CursorLockMenuText.areaTitle(setting: .gameWindow, area: nil) == "Lock Area: Game window")
+        #expect(CursorLockMenuText.areaDescription(
+            setting: preset,
+            area: LockAreaResolver.resolve(preset, window: window, displays: [display]),
+        ) == "1600×900, centered on DELL A")
+        #expect(CursorLockMenuText.areaDescription(
+            setting: custom,
+            area: LockAreaResolver.resolve(custom, window: nil, displays: [display]),
+        ) == "Custom 1500×900 on DELL A")
+    }
+
+    @Test("The submenu checks the current preset and hides sizes larger than the game's display")
+    func submenu() throws {
+        let presentation = CursorLockMenuText.presentation(
+            context: match,
+            status: .noWindow,
+            setting: LockAreaSetting(kind: .size(width: 1600, height: 900, anchor: .centered)),
+            gameDisplay: display,
+            notice: nil,
+        )
+
+        let items = try #require(submenuItems(presentation.options.last))
+
+        #expect(titles(items, checkedOnly: true) == ["1600 × 900"])
+        #expect(!titles(items, checkedOnly: false).contains("2560 × 1440"))
+        #expect(presentation.subtitle == "Looking for the game window")
+    }
+
+    @Test("Off: no rows under the toggle and the icon stays idle")
+    func off() {
+        let presentation = CursorLockMenuText.presentation(
+            context: FeatureContext(),
+            status: .off,
+            setting: .gameWindow,
+            gameDisplay: nil,
+            notice: nil,
+        )
+
+        #expect(presentation == FeaturePresentation())
+    }
+
+    @Test("Diagnostics carry status and sizes, never display names")
+    func diagnostics() {
+        let lines = CursorLockDiagnostics(
+            isEnabled: true,
+            status: .noWindow,
+            setting: LockAreaSetting(kind: .size(width: 1500, height: 900, anchor: .centered), displayID: "A"),
+            window: nil,
+            displayCount: 2,
+            isTapRunning: true,
+        ).lines
+
+        #expect(lines == [
+            "Cursor Lock: on, no game window, tap running",
+            "Cursor Lock area: custom on a chosen display, game window none, displays 2",
+        ])
+        #expect(!lines.joined().contains("DELL"))
+    }
+}
+
+// MARK: - Helpers
+
+private extension CursorLockMenuTextTests {
+
+    func submenuItems(_ item: MenuItemModel?) -> [MenuItemModel]? {
+        guard case let .submenu(_, items) = item?.kind else {
+            return nil
+        }
+        return items
+    }
+
+    func titles(_ items: [MenuItemModel], checkedOnly: Bool) -> [String] {
+        items.compactMap { item -> String? in
+            guard case let .toggle(title, _, isOn, _, _) = item.kind, isOn || !checkedOnly else {
+                return nil
+            }
+            return title
+        }
+    }
+}
