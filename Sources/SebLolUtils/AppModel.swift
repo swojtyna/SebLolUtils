@@ -55,8 +55,14 @@ private extension AppModel {
         let devices = IOHIDPointerDeviceService(log: OSLogSink(subsystem: bundleID, category: "HID"))
         let game = WorkspaceGameMonitor()
         let leases = TerminationLeases(guard: ProcessInfoTerminationGuard())
+        let system = SystemEventsFanout(source: WorkspaceSystemEvents())
         return AppController(environment: AppEnvironment(
-            rawMouse: makeRawMouse(devices: devices, game: game, termination: leases.lease()),
+            rawMouse: makeRawMouse(
+                devices: devices,
+                game: game,
+                system: system.child(),
+                termination: leases.lease(),
+            ),
             game: game,
             devices: devices,
             settings: UserDefaultsSettingsStore(defaults: .standard),
@@ -69,12 +75,13 @@ private extension AppModel {
     static func makeRawMouse(
         devices: IOHIDPointerDeviceService,
         game: WorkspaceGameMonitor,
+        system: any SystemEvents,
         termination: any TerminationGuard,
     ) -> RawMouseController {
         RawMouseController(environment: RawMouseEnvironment(
             devices: devices,
             game: game,
-            system: WorkspaceSystemEvents(),
+            system: system,
             store: makeRecoveryStore(),
             clock: SystemClock(),
             timer: DispatchRepeatingTimer(),
