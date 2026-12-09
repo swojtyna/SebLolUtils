@@ -4,6 +4,7 @@ public enum FeatureID: String, Codable, Sendable, CaseIterable {
 
     case rawMouse
     case cursorLock
+    case cursorRestore
     case hotCorners
     case shakeToLocate
     case systemShortcuts

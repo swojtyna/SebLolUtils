@@ -76,6 +76,7 @@ private extension AppModel {
             RawMouseAssembly.make(shared),
             HotCornersAssembly.make(shared),
             ShakeToLocateAssembly.make(shared),
+            CursorRestoreAssembly.make(shared),
         ] + SystemShortcutsAssembly.make(shared)
     }
 
