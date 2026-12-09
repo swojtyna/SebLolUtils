@@ -95,6 +95,28 @@ struct RawMouseControllerRestoreGapTests {
         #expect(writes.isEmpty)
         #expect(sut.status == .waitingForGame)
     }
+
+    @Test("A conflict revert also updates the last written entry, so a re-adopt restores the user's value")
+    func conflictRevertUpdatesWritten() {
+        let fakes = RawMouseFakes(mice: [m1: system, m2: system])
+        let sut = makeHoldingSUT(fakes)
+        for _ in 0 ..< 4 {
+            fakes.externalWrite(flapping, to: m1)
+            fakes.timer.fire()
+            fakes.clock.advance(by: 5)
+        }
+        fakes.devices.devices = [m2]
+        (0 ..< 3).forEach { _ in fakes.timer.fire() }
+        fakes.devices.devices = [m1, m2]
+        fakes.externalWrite(-1, to: m1)
+        fakes.timer.fire()
+
+        let writes = fakes.writes { fakes.game.send(.notRunning) }
+
+        #expect(writes.contains(.write(system, m1.id)))
+        #expect(!writes.contains(.write(flapping, m1.id)))
+        #expect(sut.status == .waitingForGame)
+    }
 }
 
 // MARK: - Helpers

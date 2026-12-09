@@ -235,6 +235,7 @@ private extension RawMouseController {
         if case .stop(let before) = conflicts.registerRewrite(of: held[index], at: now) {
             if let before {
                 held[index] = before
+                written.update(before)
                 persist()
             }
             env.logger.log(.info, "Raw Mouse: another writer keeps changing a device; stopped rewriting it")
