@@ -5,5 +5,6 @@ enum FakeCall: Equatable {
 
     case save(RecoveryRecord)
     case clear
+    case moveCorruptAside
     case write(Int32, PointerDeviceID)
 }

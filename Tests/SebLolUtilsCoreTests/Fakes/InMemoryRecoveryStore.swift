@@ -34,6 +34,11 @@ final class InMemoryRecoveryStore: RecoveryStore {
         note(.clear)
         stored = .none
     }
+
+    func moveCorruptAside() throws {
+        note(.moveCorruptAside)
+        stored = .none
+    }
 }
 
 // MARK: - Private
