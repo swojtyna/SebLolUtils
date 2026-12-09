@@ -1,5 +1,6 @@
 /// The whole menu as data, a pure function of `AppState` (menu-ux.md §3, §4). The view layer only renders it.
-/// Order: status line, one-time notice, warnings (worded as the fix), Raw Mouse toggle, footer.
+/// Order: status line, one-time notices, warnings (worded as the fix: permissions, feature failures, login item), the
+/// "During a match" section with one toggle per feature, footer. Generic over `state.features`: no feature names in here.
 public struct MenuModel: Equatable, Sendable {
 
     public let items: [MenuItemModel]
@@ -20,15 +21,9 @@ private extension MenuModel {
         static let noGame = "No game running"
         static let lobby = "League client open"
         static let inMatch = "In match"
-        static let restoredAfterCrash = "✓ Restored pointer settings after SebLolUtils quit unexpectedly"
-        static let corruptRecord = "Saved pointer settings were unreadable · "
-            + "replug the mouse or move the Tracking speed slider"
-        static let writeFailed = "⚠︎ Raw Mouse couldn't turn off acceleration · Try Again"
-        static let restorePending = "⚠︎ Pointer settings not restored · Restore Now"
+        static let featuresHeader = "During a match"
         static let loginApproval = "⚠︎ Allow SebLolUtils in Login Items…"
         static let loginFailed = "⚠︎ Couldn't change Launch at Login · Open Login Items…"
-        static let rawMouse = "Raw Mouse in Game"
-        static let restoreNow = "Restore Pointer Settings Now"
         static let launchAtLogin = "Launch at Login"
         static let about = "About SebLolUtils"
         static let copyDiagnostics = "Copy Diagnostic Info"
@@ -40,23 +35,25 @@ private extension MenuModel {
     }
 
     static func makeItems(for state: AppState) -> [MenuItemModel] {
-        var items = [statusLine(state)] + noticeLine(state) + [separator]
-        let warnings = warningRows(state)
+        let presentations = state.features.map(\.presentation)
+        let notices = presentations.compactMap(\.notice).map { MenuItemModel(.info(title: $0)) }
+        var items = [statusLine(state)] + notices + [separator]
+        let warnings = permissionWarnings(state.features) + presentations.flatMap(\.warnings)
+            + loginItemWarnings(state)
         if !warnings.isEmpty {
             items += warnings + [separator]
         }
-        return items + rawMouseRows(state) + [separator] + footerRows(state)
+        return items + featureSection(state) + footerRows(state)
     }
 
+    /// Badge if anything needs attention, else filled while any feature changes the system (menu-ux.md §4).
     static func makeIcon(for state: AppState) -> IconState {
-        switch state.rawMouseStatus {
-        case .writeFailed, .conflict, .restorePending:
+        let activities = state.features.map(\.presentation.activity)
+        let waiting = state.features.contains(where: \.isWaitingForPermission)
+        if activities.contains(.attention) || waiting || state.loginItemFailed {
             return .error
-        case .active(let count) where count > 0 && !state.loginItemFailed:
-            return .holding
-        case .off, .waitingForGame, .active:
-            return state.loginItemFailed ? .error : .idle
         }
+        return activities.contains(.active) ? .holding : .idle
     }
 
     // MARK: Rows
@@ -71,38 +68,26 @@ private extension MenuModel {
         return MenuItemModel(.statusLine(title: Text.noGame, showsGameIcon: false))
     }
 
-    static func noticeLine(_ state: AppState) -> [MenuItemModel] {
-        switch state.recoveryNotice {
-        case .restoredAfterCrash:
-            [MenuItemModel(.info(title: Text.restoredAfterCrash))]
-        case .corruptRecordMovedAside:
-            [MenuItemModel(.info(title: Text.corruptRecord))]
-        case nil:
-            []
+    /// One row per missing permission, naming every enabled feature that waits for it.
+    static func permissionWarnings(_ rows: [FeatureRowState]) -> [MenuItemModel] {
+        Permission.allCases.compactMap { permission in
+            let titles = rows
+                .filter { $0.isEnabled && $0.missingPermissions.contains(permission) }
+                .map(\.descriptor.title)
+            guard !titles.isEmpty else {
+                return nil
+            }
+            let title = "⚠︎ Allow \(permission.title) for \(list(titles))…"
+            return MenuItemModel(.warning(title: title, action: .grantPermission(permission)))
         }
     }
 
-    static func warningRows(_ state: AppState) -> [MenuItemModel] {
-        rawMouseWarnings(state.rawMouseStatus) + loginItemWarnings(state)
-    }
-
-    static func rawMouseWarnings(_ status: RawMouseStatus) -> [MenuItemModel] {
-        let diagnostics = MenuItemModel(
-            .standard(title: Text.copyDiagnostics, action: .copyDiagnostics, keyEquivalent: nil),
-            isAlternate: true,
-        )
-        switch status {
-        case .writeFailed:
-            return [MenuItemModel(.warning(title: Text.writeFailed, action: .retry)), diagnostics]
-        case let .conflict(deviceName, suspectedApps):
-            let writer = suspectedApps.isEmpty ? "Another app" : suspectedApps.joined(separator: ", ")
-            let title = "⚠︎ \(writer) keeps changing \(deviceName) · Try Again"
-            return [MenuItemModel(.warning(title: title, action: .retry)), diagnostics]
-        case .restorePending:
-            return [MenuItemModel(.warning(title: Text.restorePending, action: .restoreNow))]
-        case .off, .waitingForGame, .active:
-            return []
+    /// "A", "A and B", "A, B and C".
+    static func list(_ names: [String]) -> String {
+        guard let last = names.last, names.count > 1 else {
+            return names.first ?? ""
         }
+        return names.dropLast().joined(separator: ", ") + " and " + last
     }
 
     static func loginItemWarnings(_ state: AppState) -> [MenuItemModel] {
@@ -115,22 +100,24 @@ private extension MenuModel {
         return []
     }
 
-    static func rawMouseRows(_ state: AppState) -> [MenuItemModel] {
-        let toggle = MenuItemModel(.toggle(
-            title: Text.rawMouse,
-            subtitle: rawMouseSubtitle(state),
-            isOn: state.isRawMouseEnabled,
-            isEnabled: true,
-            action: .toggleRawMouse,
-        ))
-        guard case .active(let count) = state.rawMouseStatus, count > 0 else {
-            return [toggle]
+    /// Only registered features; nothing at all while none is registered.
+    static func featureSection(_ state: AppState) -> [MenuItemModel] {
+        guard !state.features.isEmpty else {
+            return []
         }
-        let restore = MenuItemModel(
-            .standard(title: Text.restoreNow, action: .restoreNow, keyEquivalent: nil),
-            isAlternate: true,
-        )
-        return [toggle, restore]
+        let rows = state.features.flatMap { featureRows($0, league: state.league) }
+        return [MenuItemModel(.sectionHeader(title: Text.featuresHeader))] + rows + [separator]
+    }
+
+    static func featureRows(_ row: FeatureRowState, league: LeagueState) -> [MenuItemModel] {
+        let toggle = MenuItemModel(.toggle(
+            title: row.descriptor.title,
+            subtitle: featureSubtitle(row, league: league),
+            isOn: row.isEnabled,
+            isEnabled: true,
+            action: .toggle(row.descriptor.id),
+        ))
+        return [toggle] + [row.presentation.alternate].compactMap { $0 }
     }
 
     static func footerRows(_ state: AppState) -> [MenuItemModel] {
@@ -151,37 +138,16 @@ private extension MenuModel {
         ]
     }
 
-    // MARK: Subtitles
-
-    static func rawMouseSubtitle(_ state: AppState) -> String {
-        guard state.isRawMouseEnabled else {
-            return state.league.match == .notRunning
-                ? "Turns off acceleration during a match, restores it after"
-                : "Off · your settings are untouched"
+    /// Waiting for a permission beats the feature's own subtitle; without one, the explainer while off with no game.
+    static func featureSubtitle(_ row: FeatureRowState, league: LeagueState) -> String? {
+        if row.isWaitingForPermission {
+            let noun = row.missingPermissions.count > 1 ? "permissions" : "permission"
+            return "Waiting for \(list(row.missingPermissions.map(\.title))) \(noun)"
         }
-        switch state.rawMouseStatus {
-        case .active(let count):
-            return count > 0 ? "Acceleration off · restores when the match ends" : "No mouse with acceleration found"
-        case .writeFailed:
-            return "Failed – your settings are unchanged"
-        case .conflict:
-            return "Paused – another app is changing the mouse"
-        case .restorePending:
-            return "Restore pending"
-        case .off, .waitingForGame:
-            return waitingSubtitle(state.league)
+        if let subtitle = row.presentation.subtitle {
+            return subtitle
         }
-    }
-
-    static func waitingSubtitle(_ league: LeagueState) -> String {
-        switch league.match {
-        case .frontmost:
-            "Paused until the match ends"
-        case .background:
-            "Paused while the game is in the background"
-        case .notRunning:
-            league.isClientOpen ? "Applies when the match starts" : "Waiting for a match"
-        }
+        return !row.isEnabled && league.match == .notRunning ? row.descriptor.offSubtitle : nil
     }
 
     static func loginItemSubtitle(_ status: LoginItemStatus) -> String? {

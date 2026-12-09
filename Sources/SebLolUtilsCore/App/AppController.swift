@@ -1,5 +1,5 @@
-/// Wires the menu to the features: assembles `AppState`, runs launch (recovery first, login item reconcile) and
-/// performs `MenuAction`s. The app's composition root builds it and only renders `MenuModel(state:)`.
+/// Wires the menu to the feature host: assembles `AppState`, runs launch (feature recovery first, then the login
+/// item reconcile) and performs `MenuAction`s. The app's composition root builds it and only renders `MenuModel(state:)`.
 @MainActor
 public final class AppController {
 
@@ -23,16 +23,14 @@ public final class AppController {
 
     // MARK: - Public
 
-    /// Raw Mouse launch recovery runs before anything else can write; then the login item is reconciled.
+    /// Feature launch recovery runs before anything else can write; then the login item is reconciled.
     public func launch() {
         guard !isLaunched else {
             return
         }
         isLaunched = true
-        env.rawMouse.setPolicy(env.settings.activationPolicy)
-        env.rawMouse.setEnabled(env.settings.isEnabled(.rawMouse))
-        env.rawMouse.launch()
-        observe()
+        env.features.onChange = { [weak self] in self?.refresh() }
+        env.features.launch()
         if let command = LoginItemCommand.reconcile(wish: env.settings.launchAtLogin, status: env.loginItem.status) {
             run(command)
         }
@@ -41,14 +39,14 @@ public final class AppController {
 
     public func perform(_ action: MenuAction) {
         switch action {
-        case .toggleRawMouse:
-            toggleRawMouse()
+        case .toggle(let id):
+            env.features.toggle(id)
+        case let .feature(id, command):
+            env.features.perform(command, on: id)
+        case .grantPermission(let permission):
+            env.features.openSettings(for: permission)
         case .toggleLaunchAtLogin:
             toggleLaunchAtLogin()
-        case .restoreNow:
-            env.rawMouse.restoreNow()
-        case .retry:
-            env.rawMouse.retry()
         case .openLoginItemsSettings:
             env.loginItem.openSystemSettingsLoginItems()
         case .copyDiagnostics:
@@ -68,7 +66,14 @@ public final class AppController {
             return
         }
         isShutDown = true
-        env.rawMouse.shutdown()
+        env.features.shutdown()
+    }
+
+    /// A menu of this app opens: re-read what System Settings can change without telling anyone (permissions,
+    /// login item status).
+    public func menuWillOpen() {
+        env.features.refreshPermissions()
+        refresh()
     }
 
     /// Re-reads values nobody publishes (login item status can change in System Settings).
@@ -82,15 +87,11 @@ public final class AppController {
     }
 
     public func diagnosticReport() -> DiagnosticReport {
-        let readings = env.devices.currentDevices().map {
-            DeviceReading(device: $0, acceleration: env.devices.acceleration(of: $0.id))
-        }
-        return DiagnosticReport(
+        DiagnosticReport(
             info: env.info,
             state: makeState(),
-            policy: env.rawMouse.policy,
-            systemAcceleration: env.devices.systemAcceleration(),
-            devices: readings,
+            policy: env.features.policy,
+            featureLines: env.features.diagnostics(),
         )
     }
 }
@@ -98,23 +99,6 @@ public final class AppController {
 // MARK: - Private
 
 private extension AppController {
-
-    /// The only subscriber of the game monitor: Raw Mouse reconciles first, then the menu shows the result.
-    func observe() {
-        env.rawMouse.onChange = { [weak self] in self?.refresh() }
-        env.game.onChange = { [weak self] _ in self?.gameChanged() }
-    }
-
-    func gameChanged() {
-        env.rawMouse.gameChanged()
-        refresh()
-    }
-
-    func toggleRawMouse() {
-        let enabled = !env.settings.isEnabled(.rawMouse)
-        env.settings.setEnabled(enabled, for: .rawMouse)
-        env.rawMouse.setEnabled(enabled)
-    }
 
     func toggleLaunchAtLogin() {
         let command = LoginItemCommand.toggle(status: env.loginItem.status)
@@ -138,12 +122,10 @@ private extension AppController {
 
     func makeState() -> AppState {
         AppState(
-            league: env.game.state,
-            isRawMouseEnabled: env.settings.isEnabled(.rawMouse),
-            rawMouseStatus: env.rawMouse.status,
+            league: env.features.league,
+            features: env.features.rows,
             loginItemStatus: env.loginItem.status,
             loginItemFailed: loginItemFailed,
-            recoveryNotice: env.rawMouse.recoveryNotice,
         )
     }
 }

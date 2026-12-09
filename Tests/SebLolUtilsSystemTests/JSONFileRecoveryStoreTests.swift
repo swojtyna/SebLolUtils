@@ -108,6 +108,21 @@ struct JSONFileRecoveryStoreTests {
         cleanUp()
     }
 
+    @Test("A file written by v0.1 loads unchanged, and saving it again writes the same bytes")
+    func readsVersionOneFile() throws {
+        let sut = makeSUT()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data(Self.versionOneFile.utf8).write(to: sut.fileURL)
+
+        let loaded = sut.load()
+        try sut.save(Self.record())
+
+        #expect(sut.fileURL.lastPathComponent == "raw-mouse-recovery.json")
+        #expect(loaded == .record(Self.record()))
+        #expect(try String(contentsOf: sut.fileURL, encoding: .utf8) == Self.versionOneFile)
+        cleanUp()
+    }
+
     @Test("Clear removes the file and is a no-op when nothing is stored")
     func clear() throws {
         let sut = makeSUT()
@@ -133,6 +148,26 @@ private extension JSONFileRecoveryStoreTests {
     func cleanUp() {
         try? FileManager.default.removeItem(at: directory)
     }
+
+    /// `raw-mouse-recovery.json` as SebLolUtils v0.1.0 writes it for `record()`.
+    static let versionOneFile = """
+    {
+      "bootSessionID" : "boot-A",
+      "devices" : [
+        {
+          "globalAtCapture" : 98304,
+          "key" : "HIDMouseAcceleration",
+          "original" : 98304,
+          "productID" : 153,
+          "registryID" : 4294971685,
+          "vendorID" : 5426
+        }
+      ],
+      "target" : -1,
+      "updatedAt" : "2026-12-09T15:10:00Z",
+      "version" : 1
+    }
+    """
 
     static func record() -> RecoveryRecord {
         RecoveryRecord(

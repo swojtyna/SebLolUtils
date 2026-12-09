@@ -4,7 +4,7 @@ import SebLolUtilsCore
 import SebLolUtilsSystem
 
 /// Composition root: the only place that builds System adapters. Exposes the menu as data and forwards clicks.
-/// No decisions here; they live in `AppController` and `RawMouseController` (Core, tested).
+/// No decisions here; they live in `AppController`, `FeatureHost` and the features (Core, tested).
 @Observable
 final class AppModel {
 
@@ -52,38 +52,44 @@ private extension AppModel {
     }
 
     static func makeController() -> AppController {
-        let devices = IOHIDPointerDeviceService(log: OSLogSink(subsystem: bundleID, category: "HID"))
-        let game = WorkspaceGameMonitor()
+        let shared = makeSharedAdapters()
+        let settings = UserDefaultsSettingsStore(defaults: .standard)
+        // Menu order. A new feature adds its assembly here (one line).
+        let features: [any Feature] = [
+            RawMouseAssembly.make(shared),
+        ]
+        let host = FeatureHost(
+            features: features,
+            game: shared.game,
+            system: shared.systemEvents.child(),
+            settings: settings,
+            permissions: PermissionMonitor(service: TCCPermissionService(), timer: DispatchRepeatingTimer()),
+        )
         return AppController(environment: AppEnvironment(
-            rawMouse: makeRawMouse(devices: devices, game: game),
-            game: game,
-            devices: devices,
-            settings: UserDefaultsSettingsStore(defaults: .standard),
+            features: host,
+            settings: settings,
             loginItem: SMAppServiceLoginItem(),
             shell: AppKitShell(),
             info: makeAppInfo(),
         ))
     }
 
-    static func makeRawMouse(devices: IOHIDPointerDeviceService, game: WorkspaceGameMonitor) -> RawMouseController {
-        RawMouseController(environment: RawMouseEnvironment(
-            devices: devices,
-            game: game,
-            system: WorkspaceSystemEvents(),
-            store: makeRecoveryStore(),
+    static func makeSharedAdapters() -> SharedAdapters {
+        SharedAdapters(
+            bundleID: bundleID,
+            game: WorkspaceGameMonitor(),
+            systemEvents: SystemEventsFanout(source: WorkspaceSystemEvents()),
+            termination: TerminationLeases(guard: ProcessInfoTerminationGuard()),
             clock: SystemClock(),
-            timer: DispatchRepeatingTimer(),
-            termination: ProcessInfoTerminationGuard(),
-            logger: OSLogSink(subsystem: bundleID, category: "RawMouse"),
-        ))
+            journalDirectory: makeJournalDirectory(),
+        )
     }
 
     /// Application Support, or the per-user temp dir if it cannot be resolved: that survives a crash within the same
-    /// boot, which is the only case recovery acts on.
-    static func makeRecoveryStore() -> JSONFileRecoveryStore {
-        let directory = (try? JSONFileRecoveryStore.defaultDirectory(bundleID: bundleID))
+    /// boot, which is what boot-scoped recovery acts on.
+    static func makeJournalDirectory() -> URL {
+        (try? JSONFileRecoveryStore.defaultDirectory(bundleID: bundleID))
             ?? FileManager.default.temporaryDirectory.appendingPathComponent(bundleID, isDirectory: true)
-        return JSONFileRecoveryStore(directory: directory)
     }
 
     static func makeAppInfo() -> AppInfo {
@@ -108,15 +114,15 @@ private extension AppModel {
         }
     }
 
-    /// The login item status can change in System Settings without any notification: re-read it whenever a menu
-    /// of this app opens (the only menus a menu bar app has are its own).
+    /// Permissions and the login item status can change in System Settings without any notification: re-read them
+    /// whenever a menu of this app opens (the only menus a menu bar app has are its own).
     func observeMenuTracking() {
         menuTrackingObserver = NotificationCenter.default.addObserver(
             forName: NSMenu.didBeginTrackingNotification,
             object: nil,
             queue: .main,
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.controller.refresh() }
+            MainActor.assumeIsolated { self?.controller.menuWillOpen() }
         }
     }
 }

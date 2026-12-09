@@ -1,28 +1,22 @@
-/// Everything the menu shows, as one value. The app assembles it from the controller and services.
+/// Everything the menu shows, as one value. Feature-agnostic: features come as rows from the `FeatureHost`.
 public struct AppState: Equatable, Sendable {
 
     public var league: LeagueState
-    /// The user's wish (settings), kept even while the feature fails.
-    public var isRawMouseEnabled: Bool
-    public var rawMouseStatus: RawMouseStatus
+    /// Registered features in menu order.
+    public var features: [FeatureRowState]
     public var loginItemStatus: LoginItemStatus
     /// The last Launch at Login change threw.
     public var loginItemFailed: Bool
-    public var recoveryNotice: RecoveryNotice?
 
     public init(
         league: LeagueState = LeagueState(match: .notRunning, isClientOpen: false),
-        isRawMouseEnabled: Bool = false,
-        rawMouseStatus: RawMouseStatus = .off,
+        features: [FeatureRowState] = [],
         loginItemStatus: LoginItemStatus = .notRegistered,
         loginItemFailed: Bool = false,
-        recoveryNotice: RecoveryNotice? = nil,
     ) {
         self.league = league
-        self.isRawMouseEnabled = isRawMouseEnabled
-        self.rawMouseStatus = rawMouseStatus
+        self.features = features
         self.loginItemStatus = loginItemStatus
         self.loginItemFailed = loginItemFailed
-        self.recoveryNotice = recoveryNotice
     }
 }

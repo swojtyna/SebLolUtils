@@ -1,9 +1,11 @@
 import Foundation
 
 /// Persisted before every HID write so that a crash can be undone on the next launch.
-public struct RecoveryRecord: Codable, Equatable, Sendable {
+public struct RecoveryRecord: JournalRecord {
 
     public static let currentVersion = 1
+    /// HID acceleration is reset by a reboot.
+    public static let scope = RecoveryScope.boot
 
     public var version: Int
     public var bootSessionID: String

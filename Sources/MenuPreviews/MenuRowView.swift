@@ -12,7 +12,14 @@ struct MenuRowView: View {
     // MARK: - View
 
     var body: some View {
-        if item.kind == .separator {
+        if case .sectionHeader(let title) = item.kind {
+            Text(title)
+                .font(.system(size: Constants.subtitleSize, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .padding(.leading, 5 + Constants.checkColumn)
+                .padding(.top, 2)
+                .frame(maxWidth: .infinity, minHeight: 20, alignment: .leading)
+        } else if item.kind == .separator {
             Rectangle()
                 .fill(Color.primary.opacity(0.1))
                 .frame(height: 1)
@@ -87,7 +94,7 @@ private extension MenuRowView {
     var title: String {
         switch item.kind {
         case let .statusLine(title, _), let .info(title), let .toggle(title, _, _, _, _), let .warning(title, _),
-             let .standard(title, _, _):
+             let .standard(title, _, _), let .sectionHeader(title):
             title
         case .separator:
             ""
@@ -111,7 +118,7 @@ private extension MenuRowView {
 
     var isEnabled: Bool {
         switch item.kind {
-        case .statusLine, .info, .separator:
+        case .statusLine, .info, .separator, .sectionHeader:
             false
         case let .toggle(_, _, _, isEnabled, _):
             isEnabled
