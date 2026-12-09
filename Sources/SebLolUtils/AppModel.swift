@@ -74,6 +74,7 @@ private extension AppModel {
     static func makeFeatures(_ shared: SharedAdapters) -> [any Feature] {
         [
             RawMouseAssembly.make(shared),
+            CursorLockAssembly.make(shared),
             HotCornersAssembly.make(shared),
             ShakeToLocateAssembly.make(shared),
         ] + SystemShortcutsAssembly.make(shared)
