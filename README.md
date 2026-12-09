@@ -7,7 +7,7 @@ or the app quits.
 
 **Why:** since patch 26.24 the game ignores its own "Use software mouse" option on macOS 14 and later, so macOS pointer
 acceleration reaches the game and flicks of the same length move the cursor different distances. On 2026-12-09 Riot
-acknowledged a critical macOS gameplay incident. Until the game is fixed, SebLolUtils turns the macOS behaviour that
+acknowledged a critical macOS gameplay incident ([status page](https://status.riotgames.com/lol?region=eun1)). Until the game is fixed, SebLolUtils turns the macOS behaviour that
 gets in the way off during a match and puts your settings back afterwards.
 
 ![Menu while a match is running, with five options on](docs/images/menu-in-match.png)
