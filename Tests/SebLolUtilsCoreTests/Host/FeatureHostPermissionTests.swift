@@ -20,8 +20,8 @@ struct FeatureHostPermissionTests {
         #expect(timer.isRunning)
     }
 
-    @Test("A grant found by the poll starts the feature, stops polling and is reported")
-    func grantStartsFeature() {
+    @Test("A grant found by the poll needs a relaunch: the feature stays held, the row says so, polling stops")
+    func grantNeedsRelaunch() {
         let feature = FakeFeature(.cursorLock, permissions: [.inputMonitoring])
         let settings = FakeSettingsStore()
         settings.setEnabled(true, for: .cursorLock)
@@ -35,8 +35,8 @@ struct FeatureHostPermissionTests {
         service.granted = [.inputMonitoring]
         timer.fire()
 
-        #expect(feature.lastContext?.hasPermissions == true)
-        #expect(sut.rows.first?.missingPermissions == [])
+        #expect(feature.lastContext?.hasPermissions == false)
+        #expect(sut.rows.first?.isWaitingForRelaunch == true)
         #expect(!timer.isRunning)
         #expect(changes == 1)
     }
@@ -45,6 +45,7 @@ struct FeatureHostPermissionTests {
     func requestOnEnable() {
         let feature = FakeFeature(.cursorLock, permissions: [.accessibility])
         let service = FakePermissionService()
+        service.noEntry = [.accessibility]
         let timer = FakeTimer()
         let sut = makeSUT([feature], permissions: monitor(service, timer))
         sut.launch()
@@ -98,7 +99,7 @@ struct FeatureHostPermissionTests {
         #expect(feature.lastContext?.hasPermissions == true)
     }
 
-    @Test("While a feature with a permission is active the host polls; a revocation stops it and shows the warning")
+    @Test("An active feature never polls; a revocation found by a live read stops it and shows the warning")
     func revocationWhileActive() {
         let feature = FakeFeature(.cursorLock, permissions: [.inputMonitoring])
         let settings = FakeSettingsStore()
@@ -112,35 +113,14 @@ struct FeatureHostPermissionTests {
         let pollingWhileActive = timer.isRunning
 
         service.granted = []
-        timer.fire()
+        sut.refreshPermissions()
 
         #expect(activeAtStart == true)
-        #expect(pollingWhileActive)
+        #expect(!pollingWhileActive)
         #expect(feature.lastContext?.isDesired == false)
         #expect(feature.lastContext?.hasPermissions == false)
         #expect(sut.rows.first?.missingPermissions == [.inputMonitoring])
         #expect(timer.isRunning)
-    }
-
-    @Test("A granted feature that is not active (no match) does not poll; the match starting begins polling")
-    func pollsOnlyWhileActive() {
-        let feature = FakeFeature(.cursorLock, permissions: [.accessibility])
-        let settings = FakeSettingsStore()
-        settings.setEnabled(true, for: .cursorLock)
-        let timer = FakeTimer()
-        let game = FakeGameMonitor()
-        let service = FakePermissionService(granted: [.accessibility])
-        let sut = makeSUT([feature], game: game, settings: settings, permissions: monitor(service, timer))
-        sut.launch()
-        let pollingWithoutMatch = timer.isRunning
-
-        game.send(.frontmost)
-        let pollingInMatch = timer.isRunning
-        game.send(.notRunning)
-
-        #expect(!pollingWithoutMatch)
-        #expect(pollingInMatch)
-        #expect(!timer.isRunning)
     }
 
     @Test("Open Settings goes to the permission service; shutdown stops polling")

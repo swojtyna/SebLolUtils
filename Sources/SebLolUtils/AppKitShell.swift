@@ -42,9 +42,10 @@ final class AppKitShell: AppShell {
         NSApplication.shared.terminate(nil)
     }
 
-    /// A small shell waits until this process has exited, then opens the bundle again, so the new copy never meets
-    /// the old one (the single-instance guard would make it quit). Outside an app bundle (`swift run`) it only quits.
-    func relaunch() {
+    /// A small shell waits until this process has exited, then opens the bundle again with `arguments`, so the new copy
+    /// never meets the old one (the single-instance guard would make it quit). Outside an app bundle (`swift run`) it
+    /// only quits.
+    func relaunch(arguments: [String]) {
         let bundle = Bundle.main.bundleURL
         if bundle.pathExtension == "app" {
             let waiter = Process()
@@ -52,7 +53,7 @@ final class AppKitShell: AppShell {
             waiter.arguments = [
                 "-c", Constants.relaunchScript, "relaunch",
                 String(ProcessInfo.processInfo.processIdentifier), bundle.path,
-            ]
+            ] + arguments
             try? waiter.run()
         }
         NSApplication.shared.terminate(nil)
@@ -66,7 +67,8 @@ private extension AppKitShell {
     enum Constants {
 
         static let relaunchScript = "while /bin/kill -0 \"$1\" 2>/dev/null; do /bin/sleep 0.2; done; "
-            + "/usr/bin/open \"$2\""
+            + "bundle=\"$2\"; shift 2; "
+            + "if [ $# -gt 0 ]; then /usr/bin/open \"$bundle\" --args \"$@\"; else /usr/bin/open \"$bundle\"; fi"
         static let repository = "https://github.com/swojtyna/SebLolUtils"
         static let disclaimer = "SebLolUtils isn't endorsed by Riot Games and doesn't reflect the views or opinions "
             + "of Riot Games or anyone officially involved in producing or managing Riot Games properties. "

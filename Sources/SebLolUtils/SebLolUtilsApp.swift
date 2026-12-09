@@ -1,7 +1,7 @@
 import SebLolUtilsCore
 import SwiftUI
 
-@main
+/// Started from `main.swift`.
 struct SebLolUtilsApp: App {
 
     // MARK: - Properties

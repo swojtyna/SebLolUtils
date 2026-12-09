@@ -28,7 +28,6 @@ private extension MenuModel {
         static let about = "About SebLolUtils"
         static let copyDiagnostics = "Copy Diagnostic Info"
         static let quit = "Quit SebLolUtils"
-        static let staleEntry = "Still not allowed? Remove SebLolUtils in Settings (–) and add it again"
     }
 
     static var separator: MenuItemModel {
@@ -69,26 +68,23 @@ private extension MenuModel {
         return MenuItemModel(.statusLine(title: Text.noGame, showsGameIcon: false))
     }
 
-    /// One row per missing permission, naming every enabled feature that waits for it. A permission granted in
-    /// System Settings that needs a relaunch to apply offers the relaunch instead. Still denied a while after the user
-    /// went to System Settings: a second row explains the leftover entry of an older build (remove it, add it again).
+    /// One row per missing permission, naming every enabled feature that waits for it. A grant that only a relaunch
+    /// can apply offers the relaunch (the app relaunches on its own once; this row is left when that did not help).
     static func permissionWarnings(_ rows: [FeatureRowState]) -> [MenuItemModel] {
-        Permission.allCases.flatMap { permission -> [MenuItemModel] in
+        Permission.allCases.compactMap { permission -> MenuItemModel? in
             let waiting = rows.filter { $0.isEnabled && $0.missingPermissions.contains(permission) }
             guard !waiting.isEmpty else {
-                return []
+                return nil
             }
             let titles = list(waiting.map(\.descriptor.title))
             if waiting.allSatisfy({ $0.relaunchPermissions.contains(permission) }) {
                 let title = "⚠︎ Relaunch to finish \(permission.title) for \(titles)"
-                return [MenuItemModel(.warning(title: title, action: .relaunch))]
+                return MenuItemModel(.warning(title: title, action: .relaunch))
             }
-            let title = "⚠︎ Allow \(permission.title) for \(titles)…"
-            let allow = MenuItemModel(.warning(title: title, action: .grantPermission(permission)))
-            guard waiting.contains(where: { $0.stalePermissions.contains(permission) }) else {
-                return [allow]
-            }
-            return [allow, MenuItemModel(.warning(title: Text.staleEntry, action: .grantPermission(permission)))]
+            return MenuItemModel(.warning(
+                title: "⚠︎ Allow \(permission.title) for \(titles)…",
+                action: .grantPermission(permission),
+            ))
         }
     }
 
