@@ -1,6 +1,6 @@
 import SebLolUtilsCore
 
-final class InMemoryRecoveryStore: RecoveryStore {
+final class FakeRecoveryStore: RecoveryStore {
 
     // MARK: - Properties
 
@@ -46,7 +46,7 @@ final class InMemoryRecoveryStore: RecoveryStore {
 
 // MARK: - Private
 
-private extension InMemoryRecoveryStore {
+private extension FakeRecoveryStore {
 
     func note(_ call: FakeCall) {
         operations.append(call)

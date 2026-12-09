@@ -2,7 +2,7 @@ import Foundation
 import SebLolUtilsCore
 
 /// Timer that ticks only when the test calls `fire()`.
-final class ManualTimer: RepeatingTimer {
+final class FakeTimer: RepeatingTimer {
 
     private(set) var interval: TimeInterval?
     private var tick: (@MainActor () -> Void)?

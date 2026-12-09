@@ -1,7 +1,7 @@
 import Foundation
 import SebLolUtilsCore
 
-final class ManualClock: WallClock {
+final class FakeClock: WallClock {
 
     private(set) var now: Date
 

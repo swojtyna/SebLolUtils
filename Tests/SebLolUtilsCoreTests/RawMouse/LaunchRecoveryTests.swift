@@ -8,7 +8,7 @@ struct LaunchRecoveryTests {
 
     @Test("No record: nothing, no store calls")
     func noRecord() {
-        let store = InMemoryRecoveryStore()
+        let store = FakeRecoveryStore()
 
         #expect(makeSUT(store).load() == .nothing)
         #expect(store.operations.isEmpty)
@@ -16,7 +16,7 @@ struct LaunchRecoveryTests {
 
     @Test("Record from this boot: its entries are held")
     func sameBoot() {
-        let store = InMemoryRecoveryStore(stored: RawMouseFakes.record([entry]))
+        let store = FakeRecoveryStore(stored: RawMouseFakes.record([entry]))
 
         #expect(makeSUT(store).load() == .held([entry]))
         #expect(store.operations.isEmpty)
@@ -24,7 +24,7 @@ struct LaunchRecoveryTests {
 
     @Test("Record from another boot: cleared, nothing held")
     func otherBoot() {
-        let store = InMemoryRecoveryStore(stored: RawMouseFakes.record([entry], boot: "boot-0"))
+        let store = FakeRecoveryStore(stored: RawMouseFakes.record([entry], boot: "boot-0"))
 
         #expect(makeSUT(store).load() == .nothing)
         #expect(store.operations == [.clear])
@@ -32,7 +32,7 @@ struct LaunchRecoveryTests {
 
     @Test("Corrupt record: moved aside")
     func corrupt() {
-        let store = InMemoryRecoveryStore(stored: .corrupt)
+        let store = FakeRecoveryStore(stored: .corrupt)
 
         #expect(makeSUT(store).load() == .corruptMovedAside)
         #expect(store.operations == [.moveCorruptAside])
@@ -43,7 +43,7 @@ struct LaunchRecoveryTests {
 
 private extension LaunchRecoveryTests {
 
-    func makeSUT(_ store: InMemoryRecoveryStore) -> LaunchRecovery {
+    func makeSUT(_ store: FakeRecoveryStore) -> LaunchRecovery {
         LaunchRecovery(store: store, bootSessionID: "boot-1", logger: SpyLogSink())
     }
 }

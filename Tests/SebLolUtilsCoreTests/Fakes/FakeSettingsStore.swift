@@ -1,6 +1,6 @@
 import SebLolUtilsCore
 
-final class InMemorySettingsStore: SettingsStore {
+final class FakeSettingsStore: SettingsStore {
 
     var launchAtLogin = false
     var activationPolicy: ActivationPolicy = .whileFrontmost

@@ -9,8 +9,8 @@ struct RecoveryRecordWriterTests {
 
     @Test("Entries are saved with the boot session and the clock's time")
     func saves() {
-        let store = InMemoryRecoveryStore()
-        let clock = ManualClock()
+        let store = FakeRecoveryStore()
+        let clock = FakeClock()
         clock.advance(by: 5)
 
         let saved = makeSUT(store, clock: clock).write([entry])
@@ -22,7 +22,7 @@ struct RecoveryRecordWriterTests {
 
     @Test("No entries clear the record")
     func clears() {
-        let store = InMemoryRecoveryStore()
+        let store = FakeRecoveryStore()
 
         #expect(makeSUT(store).write([]))
         #expect(store.operations == [.clear])
@@ -30,7 +30,7 @@ struct RecoveryRecordWriterTests {
 
     @Test("A failing save returns false and logs once")
     func failure() {
-        let store = InMemoryRecoveryStore()
+        let store = FakeRecoveryStore()
         store.failSaves = true
         let logger = SpyLogSink()
 
@@ -46,8 +46,8 @@ struct RecoveryRecordWriterTests {
 private extension RecoveryRecordWriterTests {
 
     func makeSUT(
-        _ store: InMemoryRecoveryStore,
-        clock: ManualClock = ManualClock(),
+        _ store: FakeRecoveryStore,
+        clock: FakeClock = FakeClock(),
         logger: SpyLogSink = SpyLogSink(),
     ) -> RecoveryRecordWriter {
         RecoveryRecordWriter(store: store, bootSessionID: "boot-1", clock: clock, logger: logger)

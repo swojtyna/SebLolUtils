@@ -15,9 +15,9 @@ final class RawMouseFakes {
     let devices: FakePointerDeviceService
     let game: FakeGameMonitor
     let system: FakeSystemEvents
-    let store: InMemoryRecoveryStore
-    let clock = ManualClock()
-    let timer = ManualTimer()
+    let store: FakeRecoveryStore
+    let clock = FakeClock()
+    let timer = FakeTimer()
     let logger = SpyLogSink()
     let termination = SpyTerminationGuard()
 
@@ -58,7 +58,7 @@ final class RawMouseFakes {
         )
         self.game = FakeGameMonitor(state: game)
         system = FakeSystemEvents()
-        store = InMemoryRecoveryStore(stored: stored, log: log)
+        store = FakeRecoveryStore(stored: stored, log: log)
     }
 
     // MARK: - Public
