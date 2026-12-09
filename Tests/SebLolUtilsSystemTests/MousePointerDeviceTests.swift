@@ -7,7 +7,7 @@ import Testing
 struct MousePointerDeviceTests {
 
     @Test(
-        "Accepts mouse usage 1/2 unless it is a trackpad",
+        "Accepts mouse usage 1/2 only with the mouse acceleration type or none",
         arguments: [
             ([:], false),
             (["PrimaryUsagePage": 1, "PrimaryUsage": 2], true),
@@ -17,6 +17,8 @@ struct MousePointerDeviceTests {
             (["PrimaryUsagePage": 1, "PrimaryUsage": 2, "HIDPointerAccelerationType": "HIDTrackpadAcceleration"],
              false),
             (["PrimaryUsagePage": 1, "PrimaryUsage": 2, "HIDPointerAccelerationType": "HIDMouseAcceleration"], true),
+            (["PrimaryUsagePage": 1, "PrimaryUsage": 2, "HIDPointerAccelerationType": "HIDPointerAcceleration"],
+             false),
             (["PrimaryUsagePage": "1", "PrimaryUsage": "2"], false),
             (["PrimaryUsagePage": true, "PrimaryUsage": 2], false),
         ] as [([String: any Sendable], Bool)],
@@ -27,16 +29,13 @@ struct MousePointerDeviceTests {
         #expect((device != nil) == accepted)
     }
 
-    @Test("Uses the named acceleration key, or HIDMouseAcceleration when missing or empty")
+    @Test("Uses HIDMouseAcceleration as the key when the type is missing or empty")
     func accelerationKey() {
         let mouse: [String: Any] = ["PrimaryUsagePage": 1, "PrimaryUsage": 2]
-        var named = mouse
-        named["HIDPointerAccelerationType"] = "HIDPointerAcceleration"
         var empty = mouse
         empty["HIDPointerAccelerationType"] = ""
 
         #expect(mousePointerDevice(registryID: 1, properties: mouse)?.accelerationKey == "HIDMouseAcceleration")
-        #expect(mousePointerDevice(registryID: 1, properties: named)?.accelerationKey == "HIDPointerAcceleration")
         #expect(mousePointerDevice(registryID: 1, properties: empty)?.accelerationKey == "HIDMouseAcceleration")
     }
 
