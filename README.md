@@ -97,10 +97,12 @@ Four options need no permission. Two do, and macOS asks only when you turn that 
 
 - **Grant:** turn the option on and accept the macOS prompt, or click the ⚠︎ **Allow … for …** row in the menu, which
   opens the right page in System Settings. The app checks every second and starts the option once it is allowed; no
-  relaunch needed.
+  relaunch needed. (If macOS reports the grant only to a fresh process, the app relaunches itself once.)
 - **Revoke:** switch SebLolUtils off on that System Settings page. The option stops and the menu shows the ⚠︎ row.
-- **After an update:** the app is ad-hoc signed and macOS ties these permissions to the signature, so an update can
-  lose them. If the ⚠︎ row comes back, remove SebLolUtils from the list (−) and allow it again.
+- **After an update:** releases are signed with a stable project certificate (self-signed, not Apple-issued), so
+  macOS keeps these permissions across updates. Only when moving from an older build may you need to remove
+  SebLolUtils from the list (−) once and allow it again. Builds you make yourself are ad-hoc signed unless you set
+  `SIGN_IDENTITY`.
 
 ## Usage
 Click the menu bar icon and turn on the options you want. The app follows the game from then on. The menu has three

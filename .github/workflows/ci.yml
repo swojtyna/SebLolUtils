@@ -57,11 +57,42 @@ jobs:
             echo "version=$(tr -d '[:space:]' < VERSION)-dev.${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           fi
 
+      # Tags are signed with the project's stable self-signed identity (secrets) so macOS keeps users' privacy
+      # permissions across updates; other builds stay ad-hoc. A temporary keychain is deleted at the end of the job.
+      - name: Import signing identity
+        if: github.ref_type == 'tag'
+        env:
+          P12: ${{ secrets.MACOS_SIGNING_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.MACOS_SIGNING_P12_PASSWORD }}
+        run: |
+          if [ -z "$P12" ]; then echo "::warning::no signing secret, building ad-hoc"; exit 0; fi
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -hex 16)"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/signing.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/signing.p12"
+          # Self-signed: trust it for code signing in this keychain only.
+          security find-certificate -c "${{ secrets.MACOS_SIGNING_IDENTITY }}" -p "$KEYCHAIN" > "$RUNNER_TEMP/cert.pem"
+          security add-trusted-cert -r trustRoot -p codeSign -k "$KEYCHAIN" "$RUNNER_TEMP/cert.pem" || echo "::warning::could not set trust; codesign may still work"
+          echo "SIGN_IDENTITY=${{ secrets.MACOS_SIGNING_IDENTITY }}" >> "$GITHUB_ENV"
+
       - name: Bundle .app
         run: scripts/bundle.sh
         env:
           VERSION: ${{ steps.version.outputs.version }}
           BUILD_NUMBER: ${{ github.run_number }}
+
+      - name: Show signature
+        run: codesign -d -r- build/SebLolUtils.app 2>&1 | tail -1
+
+      - name: Remove signing keychain
+        if: always() && github.ref_type == 'tag'
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
 
       - name: Upload app
         uses: actions/upload-artifact@v4
@@ -77,6 +108,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: docs/release-notes
       - uses: actions/download-artifact@v4
         with:
           pattern: SebLolUtils-*
@@ -88,6 +122,8 @@ jobs:
         run: |
           versioned="SebLolUtils-${GITHUB_REF_NAME}.zip"
           cp SebLolUtils.zip "$versioned"
-          gh release create "$GITHUB_REF_NAME" SebLolUtils.zip "$versioned" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+          notes="docs/release-notes/${GITHUB_REF_NAME}.md"
+          if [ -f "$notes" ]; then notes_arg=(--notes-file "$notes"); else notes_arg=(--generate-notes); fi
+          gh release create "$GITHUB_REF_NAME" SebLolUtils.zip "$versioned" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" "${notes_arg[@]}"
         env:
           GH_TOKEN: ${{ github.token }}
