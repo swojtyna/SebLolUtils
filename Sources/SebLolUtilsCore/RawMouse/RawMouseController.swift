@@ -152,21 +152,17 @@ private extension RawMouseController {
 
     /// Returns true when a record from this boot was loaded as held state.
     func loadRecord() -> Bool {
-        switch env.store.load() {
-        case .none:
+        let recovery = LaunchRecovery(store: env.store, bootSessionID: env.system.bootSessionID, logger: env.logger)
+        switch recovery.load() {
+        case .nothing:
             return false
-        case .corrupt:
-            attempt("move corrupt recovery record aside") { try env.store.moveCorruptAside() }
+        case .corruptMovedAside:
             setNotice(.corruptRecordMovedAside)
             return false
-        case .record(let record):
-            guard record.bootSessionID == env.system.bootSessionID else {
-                attempt("clear recovery record from an earlier boot") { try env.store.clear() }
-                return false
-            }
-            held = record.devices
+        case .held(let entries):
+            held = entries
             held.forEach { written[$0.deviceID] = $0 }
-            return !held.isEmpty
+            return true
         }
     }
 
