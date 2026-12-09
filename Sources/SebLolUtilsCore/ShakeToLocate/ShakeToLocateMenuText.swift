@@ -13,7 +13,7 @@ public enum ShakeToLocateMenuText {
     public static func presentation(
         isEnabled: Bool,
         status: ShakeToLocateStatus,
-        notice: ShakeToLocateNotice?,
+        notice: SystemSettingNotice?,
         league: LeagueState,
     ) -> FeaturePresentation {
         FeaturePresentation(
@@ -34,20 +34,27 @@ private extension ShakeToLocateMenuText {
 
         static let unavailable = "Not available on this version of macOS"
         static let restoredAfterCrash = "✓ Restored Shake to Locate after SebLolUtils quit unexpectedly"
+        static let restoredAtNextLogin = "✓ Turned Shake to Locate back on · takes effect after you log out"
         static let corruptRecord = "Saved Shake to Locate setting was unreadable · "
             + "check System Settings → Accessibility → Display"
+        static let staleRecord = "Shake to Locate was left off over a week ago · not changed, check System Settings"
         static let applyFailed = "⚠︎ Couldn't turn off Shake to Locate · Try Again"
         static let restorePending = "⚠︎ Shake to Locate not restored · Restore Now"
         static let restoreNow = "Turn Shake to Locate Back On Now"
         static let copyDiagnostics = "Copy Diagnostic Info"
+        static let noJournal = "⚠︎ Can't save restore data (Application Support) · Copy Diagnostic Info"
     }
 
-    static func noticeText(_ notice: ShakeToLocateNotice?) -> String? {
+    static func noticeText(_ notice: SystemSettingNotice?) -> String? {
         switch notice {
         case .restoredAfterCrash:
             Text.restoredAfterCrash
+        case .restoredAtNextLogin:
+            Text.restoredAtNextLogin
         case .corruptRecordMovedAside:
             Text.corruptRecord
+        case .staleRecordDropped:
+            Text.staleRecord
         case nil:
             nil
         }
@@ -65,6 +72,8 @@ private extension ShakeToLocateMenuText {
         case .restorePending:
             let restore = MenuAction.feature(.shakeToLocate, .restoreNow)
             return [MenuItemModel(.warning(title: Text.restorePending, action: restore))]
+        case .noJournal:
+            return [MenuItemModel(.warning(title: Text.noJournal, action: .copyDiagnostics))]
         case .unavailable, .idle, .active, .alreadyOff, .unrecognizedSetting:
             return []
         }
@@ -84,7 +93,7 @@ private extension ShakeToLocateMenuText {
         switch status {
         case .active:
             .active
-        case .applyFailed, .restorePending:
+        case .applyFailed, .restorePending, .noJournal:
             .attention
         case .unavailable, .idle, .alreadyOff, .unrecognizedSetting:
             .idle
@@ -98,19 +107,26 @@ private extension ShakeToLocateMenuText {
         guard isEnabled else {
             return nil
         }
+        return fixedSubtitle(status) ?? waitingSubtitle(league)
+    }
+
+    /// nil while idle: the subtitle then follows the game.
+    static func fixedSubtitle(_ status: ShakeToLocateStatus) -> String? {
         switch status {
         case .active:
-            return "Shake to locate off · restores when the match ends"
+            "Shake to locate off · restores when the match ends"
         case .alreadyOff:
-            return "Already off in System Settings"
+            "Already off in System Settings"
         case .unrecognizedSetting:
-            return "Left alone · unusual value in preferences"
+            "Left alone · unusual value in preferences"
         case .applyFailed:
-            return "Failed – your settings are unchanged"
+            "Failed – your settings are unchanged"
         case .restorePending:
-            return "Restore pending"
+            "Restore pending"
+        case .noJournal:
+            "Off · nowhere to save your setting for restore"
         case .idle, .unavailable:
-            return waitingSubtitle(league)
+            nil
         }
     }
 

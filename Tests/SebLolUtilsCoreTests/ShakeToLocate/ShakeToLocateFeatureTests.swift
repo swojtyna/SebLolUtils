@@ -142,6 +142,7 @@ struct ShakeToLocateFeatureTests {
             bootSessionID: ShakeToLocateFakes.boot,
             termination: SpyTerminationGuard(),
             logger: SpyLogSink(),
+            clock: FakeClock(),
         )
         sut.launch(noGame)
 
@@ -282,6 +283,7 @@ struct ShakeToLocateFeatureTests {
             bootSessionID: ShakeToLocateFakes.boot,
             termination: fakes.termination,
             logger: fakes.logger,
+            clock: fakes.clock,
         )
     }
 }

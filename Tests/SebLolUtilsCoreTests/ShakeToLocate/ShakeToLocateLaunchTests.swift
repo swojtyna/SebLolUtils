@@ -1,3 +1,4 @@
+import Foundation
 import SebLolUtilsCore
 import Testing
 
@@ -80,8 +81,8 @@ struct ShakeToLocateLaunchTests {
         #expect(sut.presentation(for: FeatureContext()).notice == nil)
     }
 
-    @Test("Symbols missing: the journal is kept for a later launch that can restore it")
-    func unavailableKeepsJournal() {
+    @Test("Symbols missing after a crash: the preference is put back with public CFPreferences, journal cleared")
+    func unavailableRestoresPreference() {
         let fakes = ShakeToLocateFakes(
             stored: .disabled,
             isAvailable: false,
@@ -91,8 +92,96 @@ struct ShakeToLocateLaunchTests {
 
         sut.launch(FeatureContext())
 
+        #expect(fakes.service.calls == [.enablePreference])
+        #expect(fakes.service.stored == .enabled)
+        #expect(fakes.journal.stored == .none)
+        #expect(sut.presentation(for: FeatureContext()).notice
+            == "✓ Turned Shake to Locate back on · takes effect after you log out")
+        #expect(sut.presentation(for: FeatureContext()).subtitle == "Not available on this version of macOS")
+    }
+
+    @Test("Symbols missing, the preference was absent: the key is deleted again")
+    func unavailableRemovesPreference() {
+        let fakes = ShakeToLocateFakes(
+            stored: .disabled,
+            isAvailable: false,
+            journal: .record(ShakeToLocateFakes.record(.absent)),
+        )
+        let sut = makeSUT(fakes)
+
+        sut.launch(FeatureContext())
+
+        #expect(fakes.service.calls == [.removePreference])
+        #expect(fakes.service.stored == .absent)
+        #expect(fakes.journal.stored == .none)
+    }
+
+    @Test("Symbols missing, the user turned shake back on meanwhile: nothing written, record dropped, no notice")
+    func unavailableUserChanged() {
+        let fakes = ShakeToLocateFakes(
+            stored: .enabled,
+            isAvailable: false,
+            journal: .record(ShakeToLocateFakes.record(.enabled)),
+        )
+        let sut = makeSUT(fakes)
+
+        sut.launch(FeatureContext())
+
         #expect(fakes.service.calls.isEmpty)
-        #expect(fakes.journal.operations.isEmpty)
+        #expect(fakes.journal.stored == .none)
+        #expect(sut.presentation(for: FeatureContext()).notice == nil)
+    }
+
+    @Test("A record older than a week is not restored: shake may have been turned off by the user since; notice")
+    func staleRecordKept() {
+        let week = 7 * 24 * 3600.0
+        let saved = ShakeToLocateFakes.now.addingTimeInterval(-week - 60)
+        let fakes = ShakeToLocateFakes(
+            stored: .disabled,
+            journal: .record(ShakeToLocateFakes.record(.enabled, savedAt: saved)),
+        )
+        let sut = makeSUT(fakes)
+
+        sut.launch(FeatureContext())
+
+        #expect(fakes.service.calls.isEmpty)
+        #expect(fakes.journal.stored == .none)
+        #expect(sut.presentation(for: FeatureContext()).notice
+            == "Shake to Locate was left off over a week ago · not changed, check System Settings")
+    }
+
+    @Test("A record younger than a week, or one without a date (older app version), is restored")
+    func recentOrUndatedRestored() {
+        let saved = ShakeToLocateFakes.now.addingTimeInterval(-6 * 24 * 3600)
+        let recent = ShakeToLocateFakes(
+            stored: .disabled,
+            journal: .record(ShakeToLocateFakes.record(.enabled, savedAt: saved)),
+        )
+        let undated = ShakeToLocateFakes(
+            stored: .disabled,
+            journal: .record(ShakeToLocateFakes.record(.enabled, savedAt: nil)),
+        )
+
+        makeSUT(recent).launch(FeatureContext())
+        makeSUT(undated).launch(FeatureContext())
+
+        #expect(recent.service.stored == .enabled)
+        #expect(undated.service.stored == .enabled)
+    }
+
+    @Test("Symbols missing and the record is older than a week: not restored either")
+    func staleRecordWithoutSkyLight() {
+        let saved = ShakeToLocateFakes.now.addingTimeInterval(-30 * 24 * 3600)
+        let fakes = ShakeToLocateFakes(
+            stored: .disabled,
+            isAvailable: false,
+            journal: .record(ShakeToLocateFakes.record(.enabled, savedAt: saved)),
+        )
+
+        makeSUT(fakes).launch(FeatureContext())
+
+        #expect(fakes.service.calls.isEmpty)
+        #expect(fakes.journal.stored == .none)
     }
 
     // MARK: - Helpers
@@ -104,6 +193,7 @@ struct ShakeToLocateLaunchTests {
             bootSessionID: ShakeToLocateFakes.boot,
             termination: fakes.termination,
             logger: fakes.logger,
+            clock: fakes.clock,
         )
     }
 }

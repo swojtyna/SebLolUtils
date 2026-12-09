@@ -1,13 +1,14 @@
 import SebLolUtilsCore
 
 /// In-memory Shake to Locate setting that behaves like SkyLight: `setDisabled` writes the preference as a Bool,
-/// `removePreference` deletes it. Records the calls and, per call, whether the journal held a record at that moment.
+/// `removePreference` deletes it, `enablePreference` writes `false` (public route). Records the calls and, per call, whether the journal held a record at that moment.
 final class FakeFindCursorService: FindCursorService {
 
     enum Call: Equatable {
 
         case setDisabled(Bool)
         case removePreference
+        case enablePreference
     }
 
     var isAvailable: Bool
@@ -33,6 +34,13 @@ final class FakeFindCursorService: FindCursorService {
         journaledAtWrite.append(journalHasRecord())
         if !ignoresWrites {
             stored = disabled ? .disabled : .enabled
+        }
+    }
+
+    func enablePreference() {
+        calls.append(.enablePreference)
+        if !ignoresWrites {
+            stored = .enabled
         }
     }
 

@@ -1,9 +1,14 @@
+import Foundation
+
 /// Block System Shortcuts: while the match is frontmost, turns off the symbolic hot keys of the groups the user keeps
 /// checked (Mission Control, Spaces, Spotlight & Launchpad, Notification Center) so the keys reach the game instead.
 ///
 /// Rules (`.ai/research/match-profile.md` §4 C, ADR-019, ADR-020):
 /// - only hot keys that are enabled right now are turned off, and each is journaled before the call (write-ahead);
 /// - a hot key whose call fails is not journaled and not retried until the match ends or the user asks;
+/// - held hot keys are re-read on every reconcile and every 2 s tick: one that something turned back on is turned off
+///   again, at most 3 times per 60 s; after that it is left on, no longer counted, and a warning names the conflict
+///   until the match ends or Try Again (§4 C7);
 /// - restore puts back the user's saved setting per hot key, never a blind enable: a shortcut the user switched off in
 ///   System Settings mid-match stays off;
 /// - a failed restore stays in the journal and is retried on the next reconcile and next launch.
@@ -16,19 +21,29 @@ public final class SystemShortcutsFeature: Feature {
     public var onChange: (() -> Void)?
 
     private let env: SystemShortcutsEnvironment
+    /// Journal, termination lease, notice.
+    private let setting: SystemSettingFeature<SystemShortcutsRecord>
     private var context = FeatureContext()
     /// Turned off by this app and not given back yet; mirrors the journal.
     private var disabled: Set<Int> = []
     /// Calls that failed while desired; skipped until the match ends or Try Again.
     private var failed: Set<Int> = []
     private var journalFailed = false
-    private var notice: SystemShortcutsNotice?
-    private var isTerminationAllowed = true
+    /// Kept being turned back on by something else: left on until the match ends or Try Again.
+    private var overridden: Set<Int> = []
+    private var reapplies = ReapplyLimiter<Int>()
 
     // MARK: - Lifecycle
 
     public init(environment: SystemShortcutsEnvironment) {
         env = environment
+        setting = SystemSettingFeature(
+            journal: environment.journal,
+            bootSessionID: environment.bootSessionID,
+            termination: environment.termination,
+            logger: environment.logger,
+            featureName: SystemShortcutsMenuText.descriptor.title,
+        )
     }
 
     // MARK: - Public
@@ -40,6 +55,9 @@ public final class SystemShortcutsFeature: Feature {
         if journalFailed || !failed.isEmpty {
             return .applyFailed(count: failed.count)
         }
+        if !overridden.isEmpty {
+            return .conflict(count: overridden.count)
+        }
         return disabled.isEmpty ? .idle : .active(count: disabled.count)
     }
 
@@ -47,42 +65,34 @@ public final class SystemShortcutsFeature: Feature {
 
     public func launch(_ context: FeatureContext) {
         self.context = context
-        let recovery = JournalRecovery(
-            journal: env.journal,
-            bootSessionID: env.bootSessionID,
-            logger: env.logger,
-            featureName: descriptor.title,
-        )
-        switch recovery.load() {
-        case .nothing:
-            break
-        case .corruptMovedAside:
-            notice = .corruptRecordMovedAside
-        case .restore(let record):
-            disabled = Set(record.disabledHotKeys)
-            restore(disabled)
-            notice = disabled.isEmpty ? .restoredAfterCrash : nil
+        guard let record = setting.recover() else {
+            return
+        }
+        disabled = Set(record.disabledHotKeys)
+        restore(disabled)
+        if disabled.isEmpty {
+            setting.show(.restoredAfterCrash)
         }
     }
 
     public func reconcile(_ context: FeatureContext) {
         self.context = context
         if !context.isDesired {
-            failed = []
-            journalFailed = false
+            forgetFailures()
         }
         restore(disabled.subtracting(wanted))
-        apply(wanted.subtracting(disabled).subtracting(failed))
+        recheck()
+        apply(wanted.subtracting(disabled).subtracting(failed).subtracting(overridden))
+        updateTimer()
     }
 
     public func perform(_ command: FeatureCommand) {
         switch command {
         case .retry, .restoreNow:
-            failed = []
-            journalFailed = false
+            forgetFailures()
             reconcile(context)
         case .clearNotice:
-            notice = nil
+            setting.clearNotice()
         case .toggleOption(let key):
             guard let group = ShortcutGroup(rawValue: key) else {
                 return
@@ -97,7 +107,7 @@ public final class SystemShortcutsFeature: Feature {
         SystemShortcutsMenuText.presentation(
             isEnabled: context.isEnabled,
             status: status,
-            notice: notice,
+            notice: setting.notice,
             blockedGroups: Set(ShortcutGroup.allCases.filter(env.groups.isBlocked)),
             league: context.league,
         )
@@ -108,7 +118,7 @@ public final class SystemShortcutsFeature: Feature {
         return [
             "\(descriptor.title): enabled \(context.isEnabled), status \(status)",
             "  groups: \(groups.joined(separator: ", "))",
-            "  turned off: \(disabled.sorted()), failed: \(failed.sorted())",
+            "  turned off: \(disabled.sorted()), failed: \(failed.sorted()), turned back on: \(overridden.sorted())",
         ]
     }
 
@@ -122,6 +132,11 @@ public final class SystemShortcutsFeature: Feature {
 
 private extension SystemShortcutsFeature {
 
+    enum Constants {
+
+        static let recheckInterval: TimeInterval = 2
+    }
+
     /// Hot keys the context and the checked groups want off now.
     var wanted: Set<Int> {
         guard context.isDesiredWhileFrontmost else {
@@ -129,6 +144,51 @@ private extension SystemShortcutsFeature {
         }
         let hotKeys = ShortcutGroup.allCases.filter(env.groups.isBlocked).flatMap(\.hotKeys)
         return Set(hotKeys).subtracting(ShortcutGroup.neverBlocked)
+    }
+
+    func forgetFailures() {
+        failed = []
+        journalFailed = false
+        overridden = []
+        reapplies.reset()
+    }
+
+    /// Held hot keys something turned back on: off again within the budget, otherwise left on and reported.
+    func recheck() {
+        let reEnabled = disabled.intersection(wanted).filter { env.hotKeys.isEnabled($0) }
+        guard !reEnabled.isEmpty else {
+            return
+        }
+        for hotKey in reEnabled.sorted() {
+            if reapplies.allow(hotKey, at: env.clock.now), (try? env.hotKeys.setEnabled(false, hotKey: hotKey)) != nil {
+                env.logger.log(.info, "\(descriptor.title): hot key \(hotKey) was turned back on; off again")
+                continue
+            }
+            disabled.remove(hotKey)
+            overridden.insert(hotKey)
+            env.logger.log(.error, "\(descriptor.title): hot key \(hotKey) keeps being turned back on; left on")
+        }
+        persist()
+    }
+
+    func tick() {
+        let before = status
+        recheck()
+        updateTimer()
+        if status != before {
+            onChange?()
+        }
+    }
+
+    /// Ticks only while something is held.
+    func updateTimer() {
+        if disabled.isEmpty {
+            env.timer.stop()
+        } else if !env.timer.isRunning {
+            env.timer.start(every: Constants.recheckInterval) { [weak self] in
+                self?.tick()
+            }
+        }
     }
 
     func apply(_ hotKeys: Set<Int>) {
@@ -175,28 +235,15 @@ private extension SystemShortcutsFeature {
     /// Journal = `disabled`; cleared when empty. Termination stays guarded while anything is off.
     func persist() {
         if disabled.isEmpty {
-            do {
-                try env.journal.clear()
-            } catch {
-                env.logger.log(.error, "\(descriptor.title): could not clear the journal")
-            }
+            setting.clear()
         } else {
             save(disabled)
         }
-        if isTerminationAllowed != disabled.isEmpty {
-            isTerminationAllowed = disabled.isEmpty
-            env.termination.setSuddenTerminationAllowed(isTerminationAllowed)
-        }
+        setting.setHolding(!disabled.isEmpty)
     }
 
     @discardableResult
     func save(_ hotKeys: Set<Int>) -> Bool {
-        do {
-            try env.journal.save(SystemShortcutsRecord(bootSessionID: env.bootSessionID, disabledHotKeys: hotKeys))
-            return true
-        } catch {
-            env.logger.log(.error, "\(descriptor.title): could not save the journal")
-            return false
-        }
+        setting.save(SystemShortcutsRecord(bootSessionID: env.bootSessionID, disabledHotKeys: hotKeys))
     }
 }

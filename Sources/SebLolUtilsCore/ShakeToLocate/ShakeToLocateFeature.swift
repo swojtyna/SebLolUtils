@@ -1,3 +1,5 @@
+import Foundation
+
 /// Disable Shake to Locate: while the match is active, turns "Shake mouse pointer to locate" off and gives the user's
 /// setting back afterwards (match ends or loses focus, toggle off, sleep, quit) and after a crash on the next launch.
 ///
@@ -13,32 +15,40 @@ public final class ShakeToLocateFeature: Feature {
     public var onChange: (() -> Void)?
 
     private let service: any FindCursorService
-    private let journal: any Journal<ShakeToLocateRecord>
     private let bootSessionID: String
-    private let termination: any TerminationGuard
     private let logger: any LogSink
+    private let clock: any WallClock
+    /// Journal, termination lease, notice; released (Restore Now or a user override) until the match ends.
+    private let setting: SystemSettingFeature<ShakeToLocateRecord>
     private var context = FeatureContext()
     private var held: ShakeToLocateRecord?
     private var status = ShakeToLocateStatus.idle
-    private var notice: ShakeToLocateNotice?
-    /// Restore Now or a user override: stay released until the match ends.
-    private var isReleasedUntilMatchEnds = false
 
     // MARK: - Lifecycle
 
-    /// - Parameter bootSessionID: stamped into the record for diagnostics; the persistent scope ignores it.
+    /// - Parameters:
+    ///   - journal: nil when Application Support is unavailable; the feature then changes nothing (no temp-dir
+    ///     fallback: a reboot would wipe the original).
+    ///   - bootSessionID: stamped into the record for diagnostics; the persistent scope ignores it.
     public init(
         service: any FindCursorService,
-        journal: any Journal<ShakeToLocateRecord>,
+        journal: (any Journal<ShakeToLocateRecord>)?,
         bootSessionID: String,
         termination: any TerminationGuard,
         logger: any LogSink,
+        clock: any WallClock,
     ) {
         self.service = service
-        self.journal = journal
+        self.clock = clock
         self.bootSessionID = bootSessionID
-        self.termination = termination
         self.logger = logger
+        setting = SystemSettingFeature(
+            journal: journal,
+            bootSessionID: bootSessionID,
+            termination: termination,
+            logger: logger,
+            featureName: "Shake to Locate",
+        )
     }
 
     // MARK: - Feature
@@ -47,6 +57,7 @@ public final class ShakeToLocateFeature: Feature {
         self.context = context
         guard service.isAvailable else {
             status = .unavailable
+            recoverWithoutSkyLight()
             return
         }
         recover(context)
@@ -58,11 +69,15 @@ public final class ShakeToLocateFeature: Feature {
         guard service.isAvailable else {
             return
         }
+        guard setting.hasJournal else {
+            reportNoJournal()
+            return
+        }
         let before = (status, held)
         if context.league.match == .notRunning {
-            isReleasedUntilMatchEnds = false
+            setting.endRelease()
         }
-        if context.isDesired && !isReleasedUntilMatchEnds {
+        if context.isDesired && !setting.isReleased {
             hold()
         } else {
             release()
@@ -78,13 +93,17 @@ public final class ShakeToLocateFeature: Feature {
             status = held == nil ? .idle : status
             reconcile(context)
         case .restoreNow:
-            isReleasedUntilMatchEnds = context.league.match != .notRunning
+            if context.league.match == .notRunning {
+                setting.endRelease()
+            } else {
+                setting.releaseUntilRunEnds()
+            }
             if status == .restorePending {
                 status = .active
             }
             reconcile(context)
         case .clearNotice:
-            notice = nil
+            setting.clearNotice()
             onChange?()
         case .toggleOption:
             return // Shake to Locate has no sub-options.
@@ -95,7 +114,7 @@ public final class ShakeToLocateFeature: Feature {
         ShakeToLocateMenuText.presentation(
             isEnabled: context.isEnabled,
             status: status,
-            notice: notice,
+            notice: setting.notice,
             league: context.league,
         )
     }
@@ -120,29 +139,67 @@ public final class ShakeToLocateFeature: Feature {
 
 private extension ShakeToLocateFeature {
 
+    enum Constants {
+
+        static let maxRecordAge: TimeInterval = 7 * 24 * 3600
+    }
+
     func recover(_ context: FeatureContext) {
-        let recovery = JournalRecovery(
-            journal: journal,
-            bootSessionID: bootSessionID,
-            logger: logger,
-            featureName: descriptor.title,
-        )
-        switch recovery.load() {
-        case .nothing:
-            break
-        case .corruptMovedAside:
-            notice = .corruptRecordMovedAside
-        case .restore(let record) where context.isDesired && service.preference() == .disabled:
+        guard let record = setting.recover(isStale: isStale) else {
+            return
+        }
+        if context.isDesired && service.preference() == .disabled {
             adopt(record)
-        case .restore(let record):
+        } else {
             restoreRecovered(record)
         }
+    }
+
+    /// The private call is gone (e.g. after a macOS update) but a crash left shake off: put the preference back with
+    /// public CFPreferences, which WindowServer applies at the next login, and drop the record.
+    func reportNoJournal() {
+        let wanted: ShakeToLocateStatus = context.isEnabled ? .noJournal : .idle
+        if status != wanted {
+            status = wanted
+            onChange?()
+        }
+    }
+
+    func recoverWithoutSkyLight() {
+        guard let record = setting.recover(isStale: isStale) else {
+            return
+        }
+        guard service.preference() == .disabled else {
+            setting.clear()
+            return
+        }
+        if record.original == .absent {
+            service.removePreference()
+        } else {
+            service.enablePreference()
+        }
+        guard service.preference() != .disabled else {
+            logger.log(.error, "Shake to Locate: could not write the preference back, the journal stays")
+            return
+        }
+        logger.log(.info, "Shake to Locate: preference restored without SkyLight; applies at the next login")
+        setting.clear()
+        setting.show(.restoredAtNextLogin)
+    }
+
+    /// Older than a week: turning shake off in System Settings writes the same value, so it may be the user's choice
+    /// by now (R2 S-L1). Records without a date (older app versions) are restored as before.
+    func isStale(_ record: ShakeToLocateRecord) -> Bool {
+        guard let savedAt = record.savedAt else {
+            return false
+        }
+        return clock.now.timeIntervalSince(savedAt) > Constants.maxRecordAge
     }
 
     func restoreRecovered(_ record: ShakeToLocateRecord) {
         switch restore(record) {
         case .restored:
-            notice = .restoredAfterCrash
+            setting.show(.restoredAfterCrash)
         case .userChanged:
             break
         case .failed:
@@ -154,7 +211,7 @@ private extension ShakeToLocateFeature {
     func adopt(_ record: ShakeToLocateRecord) {
         held = record
         status = .active
-        termination.setSuddenTerminationAllowed(false)
+        setting.setHolding(true)
     }
 
     func hold() {
@@ -182,23 +239,20 @@ private extension ShakeToLocateFeature {
         }
         logger.log(.info, "Shake to Locate: turned back on by the user, released until the match ends")
         dropRecord()
-        isReleasedUntilMatchEnds = true
+        setting.releaseUntilRunEnds()
         status = .idle
     }
 
     func apply(original: FindCursorPreference) {
-        let record = ShakeToLocateRecord(bootSessionID: bootSessionID, original: original)
-        do {
-            try journal.save(record)
-        } catch {
-            logger.log(.error, "Shake to Locate: could not save the journal, nothing changed")
+        let record = ShakeToLocateRecord(bootSessionID: bootSessionID, original: original, savedAt: clock.now)
+        guard setting.save(record, failure: "could not save the journal, nothing changed") else {
             status = .applyFailed
             return
         }
         service.setDisabled(true)
         guard service.preference() == .disabled else {
             logger.log(.error, "Shake to Locate: the call had no effect")
-            clearJournal()
+            setting.clear()
             status = .applyFailed
             return
         }
@@ -238,18 +292,8 @@ private extension ShakeToLocateFeature {
     }
 
     func dropRecord() {
-        clearJournal()
-        if held != nil {
-            held = nil
-            termination.setSuddenTerminationAllowed(true)
-        }
-    }
-
-    func clearJournal() {
-        do {
-            try journal.clear()
-        } catch {
-            logger.log(.error, "Shake to Locate: could not clear the journal")
-        }
+        setting.clear()
+        held = nil
+        setting.setHolding(false)
     }
 }

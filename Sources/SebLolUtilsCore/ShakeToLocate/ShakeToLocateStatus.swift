@@ -13,6 +13,8 @@ public enum ShakeToLocateStatus: Equatable, Sendable {
     case unrecognizedSetting
     /// The journal could not be written or the call had no effect; waits for Try Again or the next match.
     case applyFailed
+    /// No durable place for the journal (Application Support unavailable): nothing is changed.
+    case noJournal
     /// Shake could not be turned back on; the journal is kept.
     case restorePending
 }

@@ -83,21 +83,22 @@ private extension AppModel {
     }
 
     static func makeSharedAdapters() -> SharedAdapters {
-        SharedAdapters(
+        let applicationSupport = try? JSONFileJournal<RecoveryRecord>.defaultDirectory(bundleID: bundleID)
+        return SharedAdapters(
             bundleID: bundleID,
             game: WorkspaceGameMonitor(),
             systemEvents: SystemEventsFanout(source: WorkspaceSystemEvents()),
             termination: TerminationLeases(guard: ProcessInfoTerminationGuard()),
             clock: SystemClock(),
-            journalDirectory: makeJournalDirectory(),
+            journalDirectory: applicationSupport ?? makeTemporaryJournalDirectory(),
+            persistentJournalDirectory: applicationSupport,
         )
     }
 
-    /// Application Support, or the per-user temp dir if it cannot be resolved: that survives a crash within the same
-    /// boot, which is what boot-scoped recovery acts on.
-    static func makeJournalDirectory() -> URL {
-        (try? JSONFileJournal<RecoveryRecord>.defaultDirectory(bundleID: bundleID))
-            ?? FileManager.default.temporaryDirectory.appendingPathComponent(bundleID, isDirectory: true)
+    /// The per-user temp dir: survives a crash within the same boot, which is all boot-scoped recovery acts on. Never
+    /// used for persistent journals.
+    static func makeTemporaryJournalDirectory() -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent(bundleID, isDirectory: true)
     }
 
     static func makeAppInfo() -> AppInfo {

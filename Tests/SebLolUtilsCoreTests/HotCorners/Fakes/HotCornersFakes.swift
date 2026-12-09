@@ -11,7 +11,10 @@ struct HotCornersFakes {
         league: LeagueState(match: .background, isClientOpen: true),
         isEnabled: true,
     )
-    static let gameOver = FeatureContext(league: LeagueState(match: .notRunning, isClientOpen: true), isEnabled: true)
+    /// The League client is open (lobby, champ select, after a match), no match client.
+    static let lobby = FeatureContext(league: LeagueState(match: .notRunning, isClientOpen: true), isEnabled: true)
+    /// Both League processes have exited.
+    static let gameOver = FeatureContext(league: LeagueState(match: .notRunning, isClientOpen: false), isEnabled: true)
 
     let corners: FakeHotCornerService
     let dock = SpyDockRestarter()

@@ -33,6 +33,7 @@ struct SystemShortcutsMenuTextTests {
             (.active(count: 3), "Shortcuts blocked · restored when the match ends", .active),
             (.applyFailed(count: 1), "Failed – some shortcuts still work", .attention),
             (.restorePending, "Restore pending", .attention),
+            (.conflict(count: 2), "2 turned back on by another app", .attention),
         ] as [(SystemShortcutsStatus, String?, FeatureActivity)],
     )
     func statusMapping(status: SystemShortcutsStatus, subtitle: String?, activity: FeatureActivity) {

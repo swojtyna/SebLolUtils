@@ -53,6 +53,17 @@ public final class SkyLightFindCursorService: FindCursorService {
         disableFindCursor(mainConnectionID(), disabled)
     }
 
+    public func enablePreference() {
+        CFPreferencesSetValue(
+            key,
+            kCFBooleanFalse,
+            kCFPreferencesAnyApplication,
+            kCFPreferencesCurrentUser,
+            kCFPreferencesAnyHost,
+        )
+        CFPreferencesSynchronize(kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+    }
+
     public func removePreference() {
         CFPreferencesSetValue(key, nil, kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
         CFPreferencesSynchronize(kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
