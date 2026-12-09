@@ -1,8 +1,10 @@
+import Darwin
 import Foundation
 import SebLolUtilsCore
 
-/// A feature's `Journal` as one JSON file, `<directory>/<fileName>`, written atomically, readable by the user only
-/// (0600). A file that cannot be read or decoded, or holds another `Record.currentVersion`, is reported as `.corrupt`
+/// A feature's `Journal` as one JSON file, `<directory>/<fileName>`, written atomically and readable by the user only:
+/// the directory is 0700 and the file is created 0600 (a temporary file opened with that mode, then renamed), so it is
+/// never readable by others, not even briefly. A file that cannot be read or decoded, or holds another `Record.currentVersion`, is reported as `.corrupt`
 /// (the journal never guesses values from it) and stays in place until the caller calls `moveCorruptAside()`, which
 /// renames it to `<fileName>.corrupt-<timestamp>` and deletes older corrupt copies.
 public final class JSONFileJournal<Record: JournalRecord>: Journal {
@@ -53,9 +55,13 @@ public final class JSONFileJournal<Record: JournalRecord>: Journal {
     }
 
     public func save(_ record: Record) throws {
-        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-        try encode(record).write(to: fileURL, options: .atomic)
-        try fileManager.setAttributes([.posixPermissions: permissions], ofItemAtPath: fileURL.path)
+        try fileManager.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: directoryPermissions],
+        )
+        try fileManager.setAttributes([.posixPermissions: directoryPermissions], ofItemAtPath: directory.path)
+        try writeOwnerOnly(encode(record))
     }
 
     public func clear() throws {
@@ -84,8 +90,37 @@ private extension JSONFileJournal {
         ".corrupt-"
     }
 
-    var permissions: NSNumber {
-        NSNumber(value: 0o600)
+    var directoryPermissions: NSNumber {
+        NSNumber(value: 0o700)
+    }
+
+    var temporaryFileURL: URL {
+        directory.appendingPathComponent(".\(fileName).\(UUID().uuidString).tmp", isDirectory: false)
+    }
+
+    /// Writes `data` to a new temporary file created 0600, flushes it, then renames it over the journal file.
+    func writeOwnerOnly(_ data: Data) throws {
+        let temporary = temporaryFileURL
+        let descriptor = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, S_IRUSR | S_IWUSR)
+        guard descriptor >= 0 else {
+            throw posixError()
+        }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        do {
+            try handle.write(contentsOf: data)
+            try handle.synchronize()
+            try handle.close()
+            guard rename(temporary.path, fileURL.path) == 0 else {
+                throw posixError()
+            }
+        } catch {
+            try? fileManager.removeItem(at: temporary)
+            throw error
+        }
+    }
+
+    func posixError() -> POSIXError {
+        POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
     }
 
     func removeCorruptCopies() {

@@ -35,6 +35,35 @@ struct JSONFileJournalTests {
         cleanUp()
     }
 
+    @Test("The directory is created 0700, the file 0600, with no temporary file left behind")
+    func permissions() throws {
+        let sut = makeSUT()
+
+        try sut.save(SampleJournalRecord(bootSessionID: "boot-A", corner: 4))
+        try sut.save(SampleJournalRecord(bootSessionID: "boot-A", corner: 5))
+
+        #expect(try mode(of: directory.path) == 0o700)
+        #expect(try mode(of: sut.fileURL.path) == 0o600)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path) == ["sample-recovery.json"])
+        #expect(sut.load() == .record(SampleJournalRecord(bootSessionID: "boot-A", corner: 5)))
+        cleanUp()
+    }
+
+    @Test("An existing directory with wider permissions is narrowed to 0700 on save")
+    func narrowsExistingDirectory() throws {
+        try FileManager.default.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o755],
+        )
+        let sut = makeSUT()
+
+        try sut.save(SampleJournalRecord(bootSessionID: "boot-A", corner: 4))
+
+        #expect(try mode(of: directory.path) == 0o700)
+        cleanUp()
+    }
+
     @Test("Two journals in one directory never touch each other's file")
     func separateFiles() throws {
         let sample = makeSUT()
@@ -59,6 +88,11 @@ private extension JSONFileJournalTests {
             fileName: "sample-recovery.json",
             now: { Date(timeIntervalSince1970: 1_796_829_000) },
         )
+    }
+
+    func mode(of path: String) throws -> Int {
+        let attributes = try FileManager.default.attributesOfItem(atPath: path)
+        return (attributes[.posixPermissions] as? NSNumber)?.intValue ?? -1
     }
 
     func cleanUp() {
