@@ -42,15 +42,7 @@ private extension WorkspaceGameMonitor {
 
     @objc func workspaceChanged(_ notification: Notification) {
         let app = (notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication).map(runningApp)
-        let change: WorkspaceChange = switch notification.name {
-        case NSWorkspace.didTerminateApplicationNotification:
-            .terminated(pid: app?.pid)
-        case NSWorkspace.didActivateApplicationNotification:
-            .activated(app)
-        default:
-            .other
-        }
-        let newState = LeagueState(snapshot: makeSnapshot(change))
+        let newState = LeagueState(snapshot: makeSnapshot(workspaceChange(for: notification.name, app: app)))
         guard newState != state else { return }
         state = newState
         onChange?(newState)
