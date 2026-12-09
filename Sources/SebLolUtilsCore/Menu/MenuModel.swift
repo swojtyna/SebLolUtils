@@ -6,8 +6,14 @@ public struct MenuModel: Equatable, Sendable {
     public let icon: IconState
 
     public init(state: AppState) {
-        items = Self.makeItems(for: state)
-        icon = Self.makeIcon(for: state)
+        let rawMouse = RawMouseMenuText.presentation(
+            isEnabled: state.isRawMouseEnabled,
+            status: state.rawMouseStatus,
+            notice: state.recoveryNotice,
+            league: state.league,
+        )
+        items = Self.makeItems(for: state, rawMouse: rawMouse)
+        icon = Self.makeIcon(for: state, rawMouse: rawMouse)
     }
 }
 
@@ -20,15 +26,8 @@ private extension MenuModel {
         static let noGame = "No game running"
         static let lobby = "League client open"
         static let inMatch = "In match"
-        static let restoredAfterCrash = "✓ Restored pointer settings after SebLolUtils quit unexpectedly"
-        static let corruptRecord = "Saved pointer settings were unreadable · "
-            + "replug the mouse or move the Tracking speed slider"
-        static let writeFailed = "⚠︎ Raw Mouse couldn't turn off acceleration · Try Again"
-        static let restorePending = "⚠︎ Pointer settings not restored · Restore Now"
         static let loginApproval = "⚠︎ Allow SebLolUtils in Login Items…"
         static let loginFailed = "⚠︎ Couldn't change Launch at Login · Open Login Items…"
-        static let rawMouse = "Raw Mouse in Game"
-        static let restoreNow = "Restore Pointer Settings Now"
         static let launchAtLogin = "Launch at Login"
         static let about = "About SebLolUtils"
         static let copyDiagnostics = "Copy Diagnostic Info"
@@ -39,24 +38,21 @@ private extension MenuModel {
         MenuItemModel(.separator)
     }
 
-    static func makeItems(for state: AppState) -> [MenuItemModel] {
-        var items = [statusLine(state)] + noticeLine(state) + [separator]
-        let warnings = warningRows(state)
+    static func makeItems(for state: AppState, rawMouse: FeaturePresentation) -> [MenuItemModel] {
+        let notices = [rawMouse.notice].compactMap { $0 }.map { MenuItemModel(.info(title: $0)) }
+        var items = [statusLine(state)] + notices + [separator]
+        let warnings = rawMouse.warnings + loginItemWarnings(state)
         if !warnings.isEmpty {
             items += warnings + [separator]
         }
-        return items + rawMouseRows(state) + [separator] + footerRows(state)
+        return items + rawMouseRows(state, rawMouse) + [separator] + footerRows(state)
     }
 
-    static func makeIcon(for state: AppState) -> IconState {
-        switch state.rawMouseStatus {
-        case .writeFailed, .conflict, .restorePending:
+    static func makeIcon(for state: AppState, rawMouse: FeaturePresentation) -> IconState {
+        if rawMouse.activity == .attention || state.loginItemFailed {
             return .error
-        case .active(let count) where count > 0 && !state.loginItemFailed:
-            return .holding
-        case .off, .waitingForGame, .active:
-            return state.loginItemFailed ? .error : .idle
         }
+        return rawMouse.activity == .active ? .holding : .idle
     }
 
     // MARK: Rows
@@ -71,40 +67,6 @@ private extension MenuModel {
         return MenuItemModel(.statusLine(title: Text.noGame, showsGameIcon: false))
     }
 
-    static func noticeLine(_ state: AppState) -> [MenuItemModel] {
-        switch state.recoveryNotice {
-        case .restoredAfterCrash:
-            [MenuItemModel(.info(title: Text.restoredAfterCrash))]
-        case .corruptRecordMovedAside:
-            [MenuItemModel(.info(title: Text.corruptRecord))]
-        case nil:
-            []
-        }
-    }
-
-    static func warningRows(_ state: AppState) -> [MenuItemModel] {
-        rawMouseWarnings(state.rawMouseStatus) + loginItemWarnings(state)
-    }
-
-    static func rawMouseWarnings(_ status: RawMouseStatus) -> [MenuItemModel] {
-        let diagnostics = MenuItemModel(
-            .standard(title: Text.copyDiagnostics, action: .copyDiagnostics, keyEquivalent: nil),
-            isAlternate: true,
-        )
-        switch status {
-        case .writeFailed:
-            return [MenuItemModel(.warning(title: Text.writeFailed, action: .retry)), diagnostics]
-        case let .conflict(deviceName, suspectedApps):
-            let writer = suspectedApps.isEmpty ? "Another app" : suspectedApps.joined(separator: ", ")
-            let title = "⚠︎ \(writer) keeps changing \(deviceName) · Try Again"
-            return [MenuItemModel(.warning(title: title, action: .retry)), diagnostics]
-        case .restorePending:
-            return [MenuItemModel(.warning(title: Text.restorePending, action: .restoreNow))]
-        case .off, .waitingForGame, .active:
-            return []
-        }
-    }
-
     static func loginItemWarnings(_ state: AppState) -> [MenuItemModel] {
         if state.loginItemStatus == .requiresApproval {
             return [MenuItemModel(.warning(title: Text.loginApproval, action: .openLoginItemsSettings))]
@@ -115,22 +77,15 @@ private extension MenuModel {
         return []
     }
 
-    static func rawMouseRows(_ state: AppState) -> [MenuItemModel] {
+    static func rawMouseRows(_ state: AppState, _ rawMouse: FeaturePresentation) -> [MenuItemModel] {
         let toggle = MenuItemModel(.toggle(
-            title: Text.rawMouse,
-            subtitle: rawMouseSubtitle(state),
+            title: RawMouseMenuText.title,
+            subtitle: rawMouse.subtitle,
             isOn: state.isRawMouseEnabled,
             isEnabled: true,
             action: .toggleRawMouse,
         ))
-        guard case .active(let count) = state.rawMouseStatus, count > 0 else {
-            return [toggle]
-        }
-        let restore = MenuItemModel(
-            .standard(title: Text.restoreNow, action: .restoreNow, keyEquivalent: nil),
-            isAlternate: true,
-        )
-        return [toggle, restore]
+        return [toggle] + [rawMouse.alternate].compactMap { $0 }
     }
 
     static func footerRows(_ state: AppState) -> [MenuItemModel] {
@@ -149,39 +104,6 @@ private extension MenuModel {
             ),
             MenuItemModel(.standard(title: Text.quit, action: .quit, keyEquivalent: "q")),
         ]
-    }
-
-    // MARK: Subtitles
-
-    static func rawMouseSubtitle(_ state: AppState) -> String {
-        guard state.isRawMouseEnabled else {
-            return state.league.match == .notRunning
-                ? "Turns off acceleration during a match, restores it after"
-                : "Off · your settings are untouched"
-        }
-        switch state.rawMouseStatus {
-        case .active(let count):
-            return count > 0 ? "Acceleration off · restores when the match ends" : "No mouse with acceleration found"
-        case .writeFailed:
-            return "Failed – your settings are unchanged"
-        case .conflict:
-            return "Paused – another app is changing the mouse"
-        case .restorePending:
-            return "Restore pending"
-        case .off, .waitingForGame:
-            return waitingSubtitle(state.league)
-        }
-    }
-
-    static func waitingSubtitle(_ league: LeagueState) -> String {
-        switch league.match {
-        case .frontmost:
-            "Paused until the match ends"
-        case .background:
-            "Paused while the game is in the background"
-        case .notRunning:
-            league.isClientOpen ? "Applies when the match starts" : "Waiting for a match"
-        }
     }
 
     static func loginItemSubtitle(_ status: LoginItemStatus) -> String? {
