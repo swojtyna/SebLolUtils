@@ -28,10 +28,7 @@ public final class RawMouseController {
     private var held: [HeldDevice] = []
     /// Devices that already read -1 with no record: the user's own choice, never touched this session.
     private var ignored: Set<PointerDeviceID> = []
-    private var conflicted: Set<PointerDeviceID> = []
-    /// Entry as it was before the first rewrite in the conflict window, to undo adopting a flapping value.
-    private var entriesBeforeRewrites: [PointerDeviceID: HeldDevice] = [:]
-    private var detector = RewriteConflictDetector()
+    private var conflicts = ConflictTracker()
     private var lastHoldFailed = false
 
     // MARK: - Lifecycle
@@ -187,7 +184,7 @@ private extension RawMouseController {
             return true
         }
         if let index = heldIndex(of: device.id) {
-            guard current != Self.rawValue, !conflicted.contains(device.id) else {
+            guard current != Self.rawValue, !conflicts.isConflicted(device.id) else {
                 return true
             }
             return reassert(at: index, current: current)
@@ -204,29 +201,17 @@ private extension RawMouseController {
     }
 
     func reassert(at index: Int, current: Int32) -> Bool {
-        let id = deviceID(of: held[index])
-        switch detector.registerRewrite(of: id, at: now) {
-        case .conflict:
-            enterConflict(at: index)
+        if case .stop(let before) = conflicts.registerRewrite(of: held[index], at: now) {
+            if let before {
+                held[index] = before
+                persist()
+            }
+            env.logger?.log(.info, "Raw Mouse: another writer keeps changing a device; stopped rewriting it")
             return true
-        case .firstInWindow:
-            entriesBeforeRewrites[id] = held[index]
-        case .allowed:
-            break
         }
         held[index].original = current
         held[index].globalAtCapture = env.devices.systemAcceleration()
-        return persistThenWriteRaw(id)
-    }
-
-    func enterConflict(at index: Int) {
-        let id = deviceID(of: held[index])
-        conflicted.insert(id)
-        if let before = entriesBeforeRewrites[id] {
-            held[index] = before
-            persist()
-        }
-        env.logger?.log(.info, "Raw Mouse: another writer keeps changing a device; stopped rewriting it")
+        return persistThenWriteRaw(held[index].deviceID)
     }
 
     /// Write-ahead: the record holds the entry before the HID write. On failure the entry is dropped again.
@@ -246,7 +231,7 @@ private extension RawMouseController {
 
     func dropVanished(present: Set<PointerDeviceID>) {
         ignored.formIntersection(present)
-        let vanished = held.map(deviceID).filter { !present.contains($0) }
+        let vanished = held.map(\.deviceID).filter { !present.contains($0) }
         guard !vanished.isEmpty else {
             return
         }
@@ -269,7 +254,7 @@ private extension RawMouseController {
 
     /// Returns true when the entry can be dropped: restored, or the value is no longer ours (never clobber).
     func restore(_ entry: HeldDevice) -> Bool {
-        let id = deviceID(of: entry)
+        let id = entry.deviceID
         guard let current = env.devices.acceleration(of: id) else {
             // Unreadable but still present (HID down after wake): keep it and retry on the next tick.
             return !env.devices.currentDevices().contains { $0.id == id }
@@ -292,9 +277,7 @@ private extension RawMouseController {
 
     func resetSession() {
         ignored.removeAll()
-        conflicted.removeAll()
-        entriesBeforeRewrites.removeAll()
-        detector.reset()
+        conflicts.reset()
         lastHoldFailed = false
     }
 
@@ -329,7 +312,7 @@ private extension RawMouseController {
         if lastHoldFailed {
             return .writeFailed
         }
-        if let entry = held.first(where: { conflicted.contains(deviceID(of: $0)) }) {
+        if let entry = conflicts.firstConflicted(in: held) {
             let apps = KnownBundleIDs.suspectedPointerTools(running: env.system.runningBundleIDs())
             return .conflict(deviceName: entry.name, suspectedApps: apps)
         }
@@ -383,14 +366,8 @@ private extension RawMouseController {
         held.firstIndex { $0.registryID == id.registryID }
     }
 
-    func deviceID(of entry: HeldDevice) -> PointerDeviceID {
-        PointerDeviceID(registryID: entry.registryID)
-    }
-
     func removeHeld(_ id: PointerDeviceID) {
         held.removeAll { $0.registryID == id.registryID }
-        conflicted.remove(id)
-        entriesBeforeRewrites[id] = nil
-        detector.forget(id)
+        conflicts.forget(id)
     }
 }

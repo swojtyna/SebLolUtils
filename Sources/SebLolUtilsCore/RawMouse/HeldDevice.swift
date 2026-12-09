@@ -28,3 +28,12 @@ public struct HeldDevice: Codable, Equatable, Sendable {
         self.productID = productID
     }
 }
+
+// MARK: - Public
+
+public extension HeldDevice {
+
+    var deviceID: PointerDeviceID {
+        PointerDeviceID(registryID: registryID)
+    }
+}
