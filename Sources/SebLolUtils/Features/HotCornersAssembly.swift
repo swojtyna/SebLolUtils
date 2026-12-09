@@ -1,0 +1,22 @@
+import SebLolUtilsCore
+import SebLolUtilsSystem
+
+/// Builds Disable Hot Corners: Dock preferences over CFPreferences, Dock restart by signal, persistent journal
+/// (`hotCorners-recovery.json`).
+enum HotCornersAssembly {
+
+    static func make(_ shared: SharedAdapters) -> any Feature {
+        let logger = shared.logger(category: "HotCorners")
+        return HotCornersFeature(environment: HotCornersEnvironment(
+            corners: CFPreferencesHotCornerService(),
+            dock: SignalDockRestarter(logger: logger),
+            journal: JSONFileJournal<HotCornersRecord>(
+                directory: shared.journalDirectory,
+                fileName: "\(FeatureID.hotCorners.rawValue)-recovery.json",
+            ),
+            termination: shared.termination.lease(),
+            logger: logger,
+            bootSessionID: shared.systemEvents.child().bootSessionID,
+        ))
+    }
+}
