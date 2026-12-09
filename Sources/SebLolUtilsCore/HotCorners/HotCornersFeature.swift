@@ -92,6 +92,8 @@ public final class HotCornersFeature: Feature {
             restore(restartingDock: true)
         case .clearNotice:
             notice = nil
+        case .toggleOption:
+            return // Hot Corners has no sub-options.
         }
         onChange?()
     }
