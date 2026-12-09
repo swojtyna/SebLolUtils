@@ -1,12 +1,15 @@
 # Plan
 
 ## Handoff (overwrite each session, ≤ 3 KB)
-- 2026-12-09: v0.1.0 released (https://github.com/swojtyna/SebLolUtils/releases/tag/v0.1.0), built locally from the
-  tag because the `xcode-27` hosted runner was not acquired twice (tag CI run 48334802247 cancelled). main CI green.
-- 163 tests ≤ 0.04 s; R1 review + verification pass done (.ai/reviews/R1.md, ADR-006..013).
-- Not yet done: real screenshots (needs Screen Recording permission for the terminal), feature tested in a real match
-  by the user, decided: unsigned, frontmost.
-- Next ideas: linear-scaling mode + speed slider (later), cursor lock, lag diagnostics (from lol-fun-test tools).
+- 2026-12-09 evening: main 33110e5 has M6 (FeatureHost) + Hot Corners + Shake to Locate + System Shortcuts, 331 tests.
+- Cursor Lock (M7) paused at user's request (gaming): worktree ../SebLolUtils-lock, branch m7-cursor-lock, commit
+  655d9f4 (core: edge-guard controller, lock area, menu text) + 1 uncommitted file; next: System adapters (listen-only
+  tap, window bounds, Input Monitoring flow), assembly, rebase onto main (register in AppModel.makeFeatures).
+- Then: R2 review round, user Practice Tool tests (Dock restart in fullscreen, shortcuts, shake, cursor lock), v0.2.0.
+- Note: commit 79414ba on main doesn't build (merge glitch, fixed in 42a83fa). Use `set -o pipefail`/check exit code.
+- Flaky timing seen once: AccelerationConversionTests.readsNumber 0.0437 s — investigate in R2.
+- v0.1 testing: app holds -1 correctly in game (541/541 samples); slight slide on HUD/shop remains (likely game's
+  two cursor paths; Riot posted a critical macOS "Gameplay Issues" incident at 16:30 UTC).
 
 ## Milestones
 | # | Scope | Owner | Status |
