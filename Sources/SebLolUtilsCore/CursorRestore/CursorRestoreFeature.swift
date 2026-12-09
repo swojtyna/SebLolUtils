@@ -163,14 +163,21 @@ private extension CursorRestoreFeature {
         )
     }
 
-    /// Right before posting, read live (R2 S-M1, P5): the game is the frontmost app and its window is the topmost one
-    /// under the pointer, so an overlay or an app switch the workspace has not reported yet never gets the key.
+    /// Right before posting, read live (R2 S-M1, P5, R2V): the game is the frontmost app, its window is the topmost one
+    /// under the pointer, no menu of this app is open and no overlay floats anywhere on the game's display, so an
+    /// overlay (even one away from the pointer) or an app switch the workspace has not reported yet never gets the key.
     func isSafeToPress(at now: Date) -> Bool {
-        let fresh = freshSnapshot(at: now)
-        guard let gamePID = fresh.gamePID, env.focus.frontmostPID() == gamePID else {
+        guard !env.focus.isOwnMenuOpen() else {
             return false
         }
-        return isPointerOverGame(in: fresh)
+        let fresh = freshSnapshot(at: now)
+        guard let gamePID = fresh.gamePID, env.focus.frontmostPID() == gamePID, isPointerOverGame(in: fresh),
+              let point = env.focus.pointerLocation(),
+              let display = fresh.displays.first(where: { $0.bounds.contains(point) })
+        else {
+            return false
+        }
+        return !OverlayCheck.hasOverlay(on: display, windows: fresh.windows, gamePID: gamePID, ownPID: env.focus.ownPID)
     }
 
     func pressIfSafe(at now: Date) {
