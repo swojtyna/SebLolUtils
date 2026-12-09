@@ -13,12 +13,21 @@ final class FakePermissionService: PermissionService {
         self.granted = granted
     }
 
-    func status(_ permission: Permission) -> PermissionStatus {
+    /// A probe whose `status` is granted, needs relaunch or denied, as the sets say.
+    func probe(_ permission: Permission) -> PermissionProbe {
         statusReads.append(permission)
-        if granted.contains(permission) {
-            return .granted
+        let isGranted = granted.contains(permission)
+        let isPending = needsRelaunch.contains(permission)
+        switch permission {
+        case .accessibility:
+            return .accessibility(
+                postEventAccess: isGranted || isPending ? .granted : .denied,
+                isProcessTrusted: isGranted || isPending,
+                canPostEvents: isGranted,
+            )
+        case .inputMonitoring:
+            return .inputMonitoring(listenEventAccess: isGranted ? .granted : .denied, canListenEvents: isGranted)
         }
-        return needsRelaunch.contains(permission) ? .needsRelaunch : .denied
     }
 
     func request(_ permission: Permission) {

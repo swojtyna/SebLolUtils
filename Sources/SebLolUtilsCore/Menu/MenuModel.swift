@@ -28,6 +28,7 @@ private extension MenuModel {
         static let about = "About SebLolUtils"
         static let copyDiagnostics = "Copy Diagnostic Info"
         static let quit = "Quit SebLolUtils"
+        static let staleEntry = "Still not allowed? Remove SebLolUtils in Settings (–) and add it again"
     }
 
     static var separator: MenuItemModel {
@@ -69,20 +70,25 @@ private extension MenuModel {
     }
 
     /// One row per missing permission, naming every enabled feature that waits for it. A permission granted in
-    /// System Settings that needs a relaunch to apply offers the relaunch instead.
+    /// System Settings that needs a relaunch to apply offers the relaunch instead. Still denied a while after the user
+    /// went to System Settings: a second row explains the leftover entry of an older build (remove it, add it again).
     static func permissionWarnings(_ rows: [FeatureRowState]) -> [MenuItemModel] {
-        Permission.allCases.compactMap { permission in
+        Permission.allCases.flatMap { permission -> [MenuItemModel] in
             let waiting = rows.filter { $0.isEnabled && $0.missingPermissions.contains(permission) }
             guard !waiting.isEmpty else {
-                return nil
+                return []
             }
             let titles = list(waiting.map(\.descriptor.title))
             if waiting.allSatisfy({ $0.relaunchPermissions.contains(permission) }) {
                 let title = "⚠︎ Relaunch to finish \(permission.title) for \(titles)"
-                return MenuItemModel(.warning(title: title, action: .relaunch))
+                return [MenuItemModel(.warning(title: title, action: .relaunch))]
             }
             let title = "⚠︎ Allow \(permission.title) for \(titles)…"
-            return MenuItemModel(.warning(title: title, action: .grantPermission(permission)))
+            let allow = MenuItemModel(.warning(title: title, action: .grantPermission(permission)))
+            guard waiting.contains(where: { $0.stalePermissions.contains(permission) }) else {
+                return [allow]
+            }
+            return [allow, MenuItemModel(.warning(title: Text.staleEntry, action: .grantPermission(permission)))]
         }
     }
 

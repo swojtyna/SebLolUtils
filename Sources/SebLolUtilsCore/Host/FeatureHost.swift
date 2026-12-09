@@ -59,6 +59,7 @@ public final class FeatureHost {
                 presentation: feature.presentation(for: context),
                 missingPermissions: missingPermissions(of: feature),
                 relaunchPermissions: missingPermissions(of: feature).filter(permissions.needsRelaunch.contains),
+                stalePermissions: missingPermissions(of: feature).filter(permissions.staleHints.contains),
             )
         }
     }
@@ -88,8 +89,10 @@ public final class FeatureHost {
         updatePermissionWait()
     }
 
+    /// The menu drops a stale-entry hint at once, since the user is about to change the setting again.
     public func openSettings(for permission: Permission) {
         permissions.openSettings(permission)
+        changed()
     }
 
     /// Grants can change in System Settings without any notification: the app calls this when its menu opens.
@@ -114,8 +117,9 @@ public final class FeatureHost {
         features.forEach { $0.shutdown() }
     }
 
+    /// Each tracked permission's raw macOS answers first, then every feature's lines.
     public func diagnostics() -> [String] {
-        features.flatMap { $0.diagnostics() }
+        permissions.diagnostics() + features.flatMap { $0.diagnostics() }
     }
 }
 

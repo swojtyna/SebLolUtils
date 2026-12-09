@@ -1,15 +1,17 @@
 import AppKit
 import ApplicationServices
 import CoreGraphics
+import IOKit.hid
 import SebLolUtilsCore
 
-/// `PermissionService` over the public TCC APIs. Accessibility (Cursor Restore posts a key press; macOS lists that
-/// grant under Accessibility): `AXIsProcessTrusted`, which follows System Settings live, combined with
-/// `CGPreflightPostEventAccess`, the check the key poster uses, which may keep its launch-time answer; trusted but not
-/// yet postable reads `.needsRelaunch` (`PermissionStatus(isProcessTrusted:canPostEvents:)`), so the menu offers a
-/// relaunch instead of a stale "Allow" row. Requested with `CGRequestPostEventAccess`. Input Monitoring:
-/// `CGPreflightListenEventAccess` / `CGRequestListenEventAccess`. Status reads never prompt.
-/// Grants are bound to the code signature: an ad-hoc signed update loses them, and the menu shows the warning again.
+/// `PermissionService` over the public TCC APIs (.ai/research/permissions.md). Each probe reads every check macOS
+/// offers for the permission; Core decides (`PermissionProbe.status`). Accessibility (Cursor Restore posts a key
+/// press; macOS lists that grant under Accessibility): `IOHIDCheckAccess(kIOHIDRequestTypePostEvent)`, which asks
+/// macOS each time, plus `AXIsProcessTrusted` and `CGPreflightPostEventAccess`, which keep a per-process answer.
+/// Requested with `CGRequestPostEventAccess`. Input Monitoring: `IOHIDCheckAccess(kIOHIDRequestTypeListenEvent)`
+/// plus `CGPreflightListenEventAccess`; requested with `CGRequestListenEventAccess`. Probes never prompt.
+/// Grants are bound to the code signature: an ad-hoc signed update loses them although System Settings still shows
+/// the old entry on; the menu then offers remove-and-add (`PermissionMonitor.staleHints`).
 public final class TCCPermissionService: PermissionService {
 
     private let workspace: NSWorkspace
@@ -33,14 +35,33 @@ public final class TCCPermissionService: PermissionService {
         return URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)")
     }
 
+    /// `IOHIDAccessType` as Core's `TCCAccess`; any value macOS adds later reads as no entry.
+    public static func hidAccess(_ type: IOHIDAccessType) -> TCCAccess {
+        switch type {
+        case kIOHIDAccessTypeGranted:
+            .granted
+        case kIOHIDAccessTypeDenied:
+            .denied
+        default:
+            .unknown
+        }
+    }
+
     // MARK: - PermissionService
 
-    public func status(_ permission: Permission) -> PermissionStatus {
+    public func probe(_ permission: Permission) -> PermissionProbe {
         switch permission {
         case .accessibility:
-            PermissionStatus(isProcessTrusted: AXIsProcessTrusted(), canPostEvents: CGPreflightPostEventAccess())
+            .accessibility(
+                postEventAccess: Self.hidAccess(IOHIDCheckAccess(kIOHIDRequestTypePostEvent)),
+                isProcessTrusted: AXIsProcessTrusted(),
+                canPostEvents: CGPreflightPostEventAccess(),
+            )
         case .inputMonitoring:
-            CGPreflightListenEventAccess() ? .granted : .denied
+            .inputMonitoring(
+                listenEventAccess: Self.hidAccess(IOHIDCheckAccess(kIOHIDRequestTypeListenEvent)),
+                canListenEvents: CGPreflightListenEventAccess(),
+            )
         }
     }
 
