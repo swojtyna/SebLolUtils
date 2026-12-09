@@ -2,7 +2,7 @@ import Foundation
 import SebLolUtilsCore
 import SebLolUtilsSystem
 
-/// Builds Block System Shortcuts, or nothing when this macOS lacks the private hot key calls (the option is hidden,
+/// Builds Block System Shortcuts (with its own re-check timer), or nothing when this macOS lacks the private hot key calls (the option is hidden,
 /// ADR-019).
 enum SystemShortcutsAssembly {
 
@@ -21,6 +21,8 @@ enum SystemShortcutsAssembly {
             bootSessionID: shared.systemEvents.child().bootSessionID,
             termination: shared.termination.lease(),
             logger: shared.logger(category: "SystemShortcuts"),
+            clock: shared.clock,
+            timer: DispatchRepeatingTimer(),
         ))
         return [feature]
     }

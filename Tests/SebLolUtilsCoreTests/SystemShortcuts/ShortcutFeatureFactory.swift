@@ -9,6 +9,8 @@ enum ShortcutFeatureFactory {
         journal: any Journal<SystemShortcutsRecord> = FakeJournal<SystemShortcutsRecord>(),
         termination: SpyTerminationGuard = SpyTerminationGuard(),
         bootSessionID: String = "boot-1",
+        clock: FakeClock = FakeClock(),
+        timer: FakeTimer = FakeTimer(),
     ) -> SystemShortcutsFeature {
         SystemShortcutsFeature(environment: SystemShortcutsEnvironment(
             hotKeys: hotKeys,
@@ -17,6 +19,8 @@ enum ShortcutFeatureFactory {
             bootSessionID: bootSessionID,
             termination: termination,
             logger: NoopLogSink(),
+            clock: clock,
+            timer: timer,
         ))
     }
 }
