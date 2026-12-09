@@ -374,23 +374,19 @@ private extension RawMouseController {
     }
 
     func currentStatus() -> RawMouseStatus {
-        if !isDesired, !held.isEmpty {
-            return .restorePending
+        let conflict = conflicts.firstConflicted(in: held).map { entry in
+            (
+                deviceName: deviceNames[entry.deviceID] ?? "the mouse",
+                suspectedApps: KnownBundleIDs.suspectedPointerTools(running: env.system.runningBundleIDs()),
+            )
         }
-        guard isEnabled else {
-            return .off
-        }
-        guard isDesired else {
-            return .waitingForGame
-        }
-        if lastHoldFailed {
-            return .writeFailed
-        }
-        if let entry = conflicts.firstConflicted(in: held) {
-            let apps = KnownBundleIDs.suspectedPointerTools(running: env.system.runningBundleIDs())
-            return .conflict(deviceName: deviceNames[entry.deviceID] ?? "the mouse", suspectedApps: apps)
-        }
-        return .active(deviceCount: held.count)
+        return RawMouseStatus(
+            isEnabled: isEnabled,
+            isDesired: isDesired,
+            heldCount: held.count,
+            holdFailed: lastHoldFailed,
+            conflict: conflict,
+        )
     }
 
     /// "Restored after crash" only once nothing is held any more; a new match takes over the recorded entries.
@@ -417,22 +413,12 @@ private extension RawMouseController {
     /// Saves the held entries, or clears the record when there are none. Returns false when the store failed.
     @discardableResult
     func persist() -> Bool {
-        guard !held.isEmpty else {
-            return attempt("clear recovery record") { try env.store.clear() }
-        }
-        let record = RecoveryRecord(bootSessionID: env.system.bootSessionID, updatedAt: now, devices: held)
-        return attempt("save recovery record") { try env.store.save(record) }
-    }
-
-    @discardableResult
-    func attempt(_ what: String, _ operation: () throws -> Void) -> Bool {
-        do {
-            try operation()
-            return true
-        } catch {
-            env.logger.log(.error, "Raw Mouse: could not \(what)")
-            return false
-        }
+        RecoveryRecordWriter(
+            store: env.store,
+            bootSessionID: env.system.bootSessionID,
+            clock: env.clock,
+            logger: env.logger,
+        ).write(held)
     }
 
     func makeEntry(for device: PointerDevice, original: Int32) -> HeldDevice {
