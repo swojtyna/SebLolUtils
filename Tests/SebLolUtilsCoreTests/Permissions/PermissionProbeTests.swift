@@ -1,26 +1,62 @@
 import SebLolUtilsCore
 import Testing
 
-@Suite("Permission probe diagnostics")
+@Suite("Permission probe")
 struct PermissionProbeTests {
 
-    @Test("The Accessibility line shows every raw answer and the verdict")
-    func accessibilityLine() {
-        let probe = PermissionProbe.accessibility(
-            postEventAccess: .denied,
-            isProcessTrusted: true,
-            canPostEvents: false,
-        )
-
-        #expect(probe.diagnosticLine == "Accessibility: HIDCheckAccess(PostEvent)=denied, AXIsProcessTrusted=true, "
-            + "CGPreflightPostEventAccess=false -> denied")
+    @Test(
+        "Accessibility needs both reads; no entry only while neither knows the app",
+        arguments: [
+            (true, TCCAccess.granted, TCCAccess.granted),
+            (false, .granted, .denied),
+            (true, .denied, .denied),
+            (true, .unknown, .denied),
+            (false, .denied, .denied),
+            (false, .unknown, .unknown),
+        ],
+    )
+    func accessibilityAccess(trusted: Bool, postEvent: TCCAccess, expected: TCCAccess) {
+        #expect(PermissionProbe.accessibility(isProcessTrusted: trusted, postEventAccess: postEvent).access == expected)
     }
 
-    @Test("The Input Monitoring line shows every raw answer and the verdict")
-    func inputMonitoringLine() {
-        let probe = PermissionProbe.inputMonitoring(listenEventAccess: .granted, canListenEvents: false)
+    @Test("Input Monitoring is the HID listen check")
+    func inputMonitoringAccess() {
+        #expect(PermissionProbe.inputMonitoring(listenEventAccess: .unknown).access == .unknown)
+    }
 
-        #expect(probe.diagnosticLine == "Input Monitoring: HIDCheckAccess(ListenEvent)=granted, "
-            + "CGPreflightListenEventAccess=false -> granted")
+    @Test(
+        "Every probe survives the fresh process's output line",
+        arguments: [
+            PermissionProbe.accessibility(isProcessTrusted: true, postEventAccess: .denied),
+            .accessibility(isProcessTrusted: false, postEventAccess: .unknown),
+            .inputMonitoring(listenEventAccess: .granted),
+        ],
+    )
+    func lineRoundTrip(probe: PermissionProbe) {
+        #expect(PermissionProbe(line: probe.line) == probe)
+    }
+
+    @Test(
+        "Lines that are not probes are ignored",
+        arguments: [
+            "",
+            "accessibility",
+            "accessibility trusted=yes postEvent=granted",
+            "camera listenEvent=granted",
+            "inputMonitoring listenEvent=maybe",
+        ],
+    )
+    func rejectsOtherLines(line: String) {
+        #expect(PermissionProbe(line: line) == nil)
+    }
+
+    @Test("The output format and the diagnostics name every raw answer")
+    func texts() {
+        let probe = PermissionProbe.accessibility(isProcessTrusted: true, postEventAccess: .granted)
+
+        #expect(probe.line == "accessibility trusted=true postEvent=granted")
+        #expect(probe.diagnosticText == "AXIsProcessTrusted=true, HIDCheckAccess(PostEvent)=granted")
+        #expect(PermissionProbe.inputMonitoring(listenEventAccess: .denied).line
+            == "inputMonitoring listenEvent=denied")
     }
 }

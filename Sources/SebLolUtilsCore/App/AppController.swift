@@ -82,7 +82,8 @@ public final class AppController {
         refresh()
     }
 
-    /// Re-reads values nobody publishes (login item status can change in System Settings).
+    /// Re-reads values nobody publishes (login item status can change in System Settings). A permission granted while
+    /// the app runs relaunches it here, through the normal quit path so every feature restores first.
     public func refresh() {
         let newState = makeState()
         guard newState != state else {
@@ -90,6 +91,7 @@ public final class AppController {
         }
         state = newState
         onChange?()
+        relaunchIfGrantNeedsIt()
     }
 
     public func diagnosticReport() -> DiagnosticReport {
@@ -111,10 +113,22 @@ private extension AppController {
     func quit(relaunching: Bool) {
         shutdown()
         if relaunching {
-            env.shell.relaunch()
+            env.shell.relaunch(arguments: [])
         } else {
             env.shell.terminate()
         }
+    }
+
+    /// macOS applies a grant only to a fresh launch (.ai/research/permissions.md). At most once per permission: a copy
+    /// relaunched for it shows the relaunch row instead (`PermissionRelaunch`).
+    func relaunchIfGrantNeedsIt() {
+        guard isLaunched, !isShutDown,
+              let permissions = PermissionRelaunch.permissions(toRelaunchFor: state.features, after: env.relaunchedFor)
+        else {
+            return
+        }
+        shutdown()
+        env.shell.relaunch(arguments: PermissionRelaunch.arguments(for: permissions))
     }
 
     func toggle(_ id: FeatureID) {

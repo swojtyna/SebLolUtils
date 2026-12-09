@@ -2,8 +2,8 @@
 /// runs launch recovery for all before anything else, reconciles all on every change, and shuts all down on quit.
 /// The only subscriber of the game monitor; reports through `onChange` after the features have reconciled.
 /// Permissions: a feature whose declared permissions are not all granted sees `hasPermissions == false`; turning it
-/// on asks macOS once per launch, and the monitor polls until the grant arrives. While a feature that needs a
-/// permission is active the monitor keeps polling, so a revocation releases the feature and shows the warning row.
+/// on asks macOS once per launch, and the monitor polls until the grant arrives (then it usually needs a relaunch,
+/// which the app controller does). A revocation found by a live read releases the feature and shows the warning row.
 @MainActor
 public final class FeatureHost {
 
@@ -59,7 +59,6 @@ public final class FeatureHost {
                 presentation: feature.presentation(for: context),
                 missingPermissions: missingPermissions(of: feature),
                 relaunchPermissions: missingPermissions(of: feature).filter(permissions.needsRelaunch.contains),
-                stalePermissions: missingPermissions(of: feature).filter(permissions.staleHints.contains),
             )
         }
     }
@@ -89,17 +88,13 @@ public final class FeatureHost {
         updatePermissionWait()
     }
 
-    /// The menu drops a stale-entry hint at once, since the user is about to change the setting again.
     public func openSettings(for permission: Permission) {
         permissions.openSettings(permission)
-        changed()
     }
 
-    /// Grants can change in System Settings without any notification: the app calls this when its menu opens.
+    /// Starts a live permission read (the app calls this when its menu opens); a change arrives through `onChange`.
     public func refreshPermissions() {
-        if permissions.refresh() {
-            changed()
-        }
+        permissions.refresh()
     }
 
     public func perform(_ command: FeatureCommand, on id: FeatureID) {
@@ -113,7 +108,6 @@ public final class FeatureHost {
         }
         isTerminating = true
         permissions.wait(for: [])
-        permissions.watch([])
         features.forEach { $0.shutdown() }
     }
 
@@ -179,7 +173,8 @@ private extension FeatureHost {
         updatePermissionWait()
     }
 
-    /// Polls only while an enabled feature waits for a permission or an active one uses it, never after shutdown.
+    /// Polls only while an enabled feature waits for a permission, never after shutdown. Revocations arrive through
+    /// the change signals, menu open and wake.
     func updatePermissionWait() {
         guard !isTerminating else {
             return
@@ -187,10 +182,6 @@ private extension FeatureHost {
         let needed: Set<Permission> = features
             .filter { settings.isEnabled($0.descriptor.id) }
             .reduce(into: []) { $0.formUnion($1.descriptor.permissions) }
-        let inUse: Set<Permission> = features
-            .filter { context(for: $0).isDesired }
-            .reduce(into: []) { $0.formUnion($1.descriptor.permissions) }
         permissions.wait(for: needed)
-        permissions.watch(inUse)
     }
 }

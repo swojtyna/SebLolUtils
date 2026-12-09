@@ -1,26 +1,25 @@
 import SebLolUtilsCore
 import Testing
 
-/// macOS posts a notification when the Accessibility list changes: the monitor re-reads at once instead of waiting
-/// for the next poll.
+/// tccd posts a notification after every privacy change: the monitor reads live at once instead of waiting for a poll.
 @MainActor
 @Suite("Permission monitor: change signals")
 struct PermissionChangeSignalTests {
 
-    @Test("A signal re-reads and reports a grant without a poll tick")
-    func signalReReads() {
-        let service = FakePermissionService()
+    @Test("A signal reads live and reports a revocation without a poll tick")
+    func signalReadsLive() {
+        let service = FakePermissionService(granted: [.accessibility])
         let signal = FakePermissionChangeSignal()
         let sut = PermissionMonitor(service: service, timer: FakeTimer(), signals: [signal])
         var changes = 0
         sut.onChange = { changes += 1 }
         sut.track([.accessibility])
 
-        service.granted = [.accessibility]
+        service.granted = []
         signal.fire()
         signal.fire()
 
-        #expect(sut.granted == [.accessibility])
+        #expect(sut.granted.isEmpty)
         #expect(changes == 1)
     }
 
@@ -34,5 +33,6 @@ struct PermissionChangeSignalTests {
         signal.fire()
 
         #expect(service.statusReads.isEmpty)
+        #expect(service.liveReads == 0)
     }
 }

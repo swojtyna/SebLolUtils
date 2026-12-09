@@ -9,6 +9,8 @@ public struct AppEnvironment {
     public let info: AppInfo
     /// For the third-party tools line of Copy Diagnostic Info.
     public let processes: any ProcessSnapshotSource
+    /// The permissions an earlier copy relaunched this one for (`PermissionRelaunch.permissions(in:)`).
+    public let relaunchedFor: Set<Permission>
 
     public init(
         features: FeatureHost,
@@ -17,6 +19,7 @@ public struct AppEnvironment {
         shell: any AppShell,
         info: AppInfo,
         processes: any ProcessSnapshotSource,
+        relaunchedFor: Set<Permission> = [],
     ) {
         self.features = features
         self.settings = settings
@@ -24,5 +27,6 @@ public struct AppEnvironment {
         self.shell = shell
         self.info = info
         self.processes = processes
+        self.relaunchedFor = relaunchedFor
     }
 }

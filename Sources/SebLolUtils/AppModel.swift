@@ -62,7 +62,7 @@ private extension AppModel {
             game: shared.game,
             system: shared.systemEvents.child(),
             settings: settings,
-            permissions: makePermissionMonitor(shared),
+            permissions: makePermissionMonitor(),
         )
         return AppController(environment: AppEnvironment(
             features: host,
@@ -71,15 +71,15 @@ private extension AppModel {
             shell: AppKitShell(),
             info: makeAppInfo(),
             processes: WorkspaceProcessSnapshotSource(),
+            relaunchedFor: PermissionRelaunch.permissions(in: CommandLine.arguments),
         ))
     }
 
-    /// Re-reads on both macOS change notifications, and polls while a feature waits (.ai/research/permissions.md).
-    static func makePermissionMonitor(_ shared: SharedAdapters) -> PermissionMonitor {
+    /// Live reads on both macOS change notifications, and polls while a feature waits (.ai/research/permissions.md).
+    static func makePermissionMonitor() -> PermissionMonitor {
         PermissionMonitor(
             service: TCCPermissionService(),
             timer: DispatchRepeatingTimer(),
-            clock: shared.clock,
             signals: [AccessibilityChangeSignal(), TCCChangeSignal()],
         )
     }

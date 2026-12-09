@@ -1,10 +1,11 @@
 import SebLolUtilsCore
 import Testing
 
+@MainActor
 @Suite("Permission monitor")
 struct PermissionMonitorTests {
 
-    @Test("Only tracked permissions are ever read")
+    @Test("Only tracked permissions are read, in process once at launch")
     func readsTrackedOnly() {
         let service = FakePermissionService(granted: [.accessibility])
         let sut = makeSUT(service)
@@ -12,6 +13,7 @@ struct PermissionMonitorTests {
         sut.track([.accessibility])
 
         #expect(service.statusReads == [.accessibility])
+        #expect(service.liveReads == 0)
         #expect(sut.granted == [.accessibility])
     }
 
@@ -24,14 +26,16 @@ struct PermissionMonitorTests {
         sut.track([])
         sut.wait(for: [.accessibility])
         sut.request([.accessibility])
+        sut.refresh()
 
         #expect(service.statusReads.isEmpty)
+        #expect(service.liveReads == 0)
         #expect(service.requests.isEmpty)
         #expect(!timer.isRunning)
     }
 
-    @Test("Polls every second only while a needed permission is missing; a grant stops it and reports")
-    func pollsWhileWaiting() {
+    @Test("Polls live every second while a needed permission is denied; a grant after launch needs a relaunch")
+    func grantWhileRunningNeedsRelaunch() {
         let service = FakePermissionService()
         let timer = FakeTimer()
         let sut = makeSUT(service, timer: timer)
@@ -47,9 +51,11 @@ struct PermissionMonitorTests {
         timer.fire()
 
         #expect(interval == 1)
+        #expect(service.liveReads == 2)
         #expect(changesBeforeGrant == 0)
         #expect(changes == 1)
-        #expect(sut.granted == [.inputMonitoring])
+        #expect(sut.granted.isEmpty)
+        #expect(sut.needsRelaunch == [.inputMonitoring])
         #expect(!timer.isRunning)
     }
 
@@ -64,9 +70,10 @@ struct PermissionMonitorTests {
         #expect(!timer.isRunning)
     }
 
-    @Test("Asks for a missing permission once per launch, never for a granted one")
+    @Test("Asks once per launch: the prompt while there is no entry, System Settings otherwise; never when granted")
     func requestsOnce() {
         let service = FakePermissionService(granted: [.inputMonitoring])
+        service.noEntry = [.accessibility]
         let sut = makeSUT(service)
         sut.track([.accessibility, .inputMonitoring])
 
@@ -74,56 +81,83 @@ struct PermissionMonitorTests {
         sut.request([.accessibility])
 
         #expect(service.requests == [.accessibility])
+        #expect(service.openedSettings.isEmpty)
     }
 
-    @Test("Refresh reports a revoked permission")
+    @Test("An entry that is switched off (or left from an older build) opens System Settings: no prompt would show")
+    func requestWithEntryOpensSettings() {
+        let service = FakePermissionService()
+        let sut = makeSUT(service)
+        sut.track([.inputMonitoring])
+
+        sut.request([.inputMonitoring])
+
+        #expect(service.requests.isEmpty)
+        #expect(service.openedSettings == [.inputMonitoring])
+    }
+
+    @Test("A live read reports a revocation, and a grant again before any relaunch is usable at once")
     func revocation() {
         let service = FakePermissionService(granted: [.accessibility])
         let sut = makeSUT(service)
-        sut.track([.accessibility])
-        service.granted = []
-
-        let changed = sut.refresh()
-        let unchanged = sut.refresh()
-
-        #expect(changed)
-        #expect(!unchanged)
-        #expect(sut.granted.isEmpty)
-    }
-
-    @Test("Polls while a granted permission is in use, reports its revocation, and stops when no longer in use")
-    func watchesPermissionsInUse() {
-        let service = FakePermissionService(granted: [.accessibility])
-        let timer = FakeTimer()
-        let sut = makeSUT(service, timer: timer)
         var changes = 0
         sut.onChange = { changes += 1 }
         sut.track([.accessibility])
 
-        sut.watch([.accessibility])
-        let pollingWhileInUse = timer.isRunning
-        timer.fire()
-        let changesWhileGranted = changes
         service.granted = []
-        timer.fire()
-        sut.watch([])
+        sut.refresh()
+        let afterRevocation = sut.granted
+        sut.refresh()
+        service.granted = [.accessibility]
+        sut.refresh()
 
-        #expect(pollingWhileInUse)
-        #expect(changesWhileGranted == 0)
-        #expect(changes == 1)
-        #expect(sut.granted.isEmpty)
-        #expect(!timer.isRunning)
+        #expect(afterRevocation.isEmpty)
+        #expect(changes == 2)
+        #expect(sut.granted == [.accessibility])
     }
 
-    @Test("Untracked permissions in use are never polled")
-    func watchIgnoresUntracked() {
-        let timer = FakeTimer()
-        let sut = makeSUT(FakePermissionService(), timer: timer)
-        sut.track([])
+    @Test("Reads asked for while one runs share one more read")
+    func coalescesReads() {
+        let service = FakePermissionService()
+        service.holdsLiveReads = true
+        let sut = makeSUT(service)
+        sut.track([.accessibility])
 
-        sut.watch([.inputMonitoring])
+        sut.refresh()
+        sut.refresh()
+        sut.refresh()
+        service.answerLiveReads()
+        service.answerLiveReads()
 
-        #expect(!timer.isRunning)
+        #expect(service.liveReads == 2)
+    }
+
+    @Test("A failed live read (no probes) keeps the last answer")
+    func failedReadKeepsState() {
+        let service = FakePermissionService(granted: [.accessibility])
+        service.holdsLiveReads = true
+        let sut = makeSUT(service)
+        sut.track([.accessibility])
+
+        sut.refresh()
+        service.granted = []
+        service.answerLiveReadsWithNothing()
+
+        #expect(sut.granted == [.accessibility])
+    }
+
+    @Test("Diagnostics show the launch answers, the live answers and the verdict")
+    func diagnostics() {
+        let service = FakePermissionService()
+        let sut = makeSUT(service)
+        sut.track([.accessibility])
+        service.granted = [.accessibility]
+        sut.refresh()
+
+        #expect(sut.diagnostics() == [
+            "Accessibility: at launch AXIsProcessTrusted=false, HIDCheckAccess(PostEvent)=denied; "
+                + "now AXIsProcessTrusted=true, HIDCheckAccess(PostEvent)=granted -> needs relaunch",
+        ])
     }
 
     @Test("Open Settings goes to the service")

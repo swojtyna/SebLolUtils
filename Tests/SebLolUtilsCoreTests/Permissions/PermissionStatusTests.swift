@@ -1,46 +1,22 @@
 import SebLolUtilsCore
 import Testing
 
-@Suite("Permission status from the raw macOS checks")
+@Suite("Permission status from the launch read and the live read")
 struct PermissionStatusTests {
 
     @Test(
-        "Accessibility: the live HID check decides; a live grant the cached preflight misses needs a relaunch",
+        "Granted only when both reads grant; a grant made after launch needs a relaunch; live denial always wins",
         arguments: [
-            (TCCAccess.granted, true, true, PermissionStatus.granted),
-            (.granted, false, true, .granted),
-            (.granted, true, false, .needsRelaunch),
-            (.granted, false, false, .needsRelaunch),
-            (.denied, true, true, .denied),
-            (.denied, true, false, .denied),
-            (.denied, false, false, .denied),
-            (.unknown, false, true, .granted),
-            (.unknown, true, false, .needsRelaunch),
-            (.unknown, false, false, .denied),
+            (TCCAccess.granted, TCCAccess.granted, PermissionStatus.granted),
+            (.denied, .granted, .needsRelaunch),
+            (.unknown, .granted, .needsRelaunch),
+            (.granted, .denied, .denied),
+            (.granted, .unknown, .denied),
+            (.denied, .denied, .denied),
+            (.unknown, .unknown, .denied),
         ],
     )
-    func accessibility(postEventAccess: TCCAccess, isTrusted: Bool, canPost: Bool, expected: PermissionStatus) {
-        let status = PermissionStatus(
-            postEventAccess: postEventAccess,
-            isProcessTrusted: isTrusted,
-            canPostEvents: canPost,
-        )
-
-        #expect(status == expected)
-    }
-
-    @Test(
-        "Input Monitoring: the live HID check decides; the cached preflight counts only without an entry",
-        arguments: [
-            (TCCAccess.granted, false, PermissionStatus.granted),
-            (.granted, true, .granted),
-            (.denied, true, .denied),
-            (.denied, false, .denied),
-            (.unknown, true, .granted),
-            (.unknown, false, .denied),
-        ],
-    )
-    func inputMonitoring(listenEventAccess: TCCAccess, canListen: Bool, expected: PermissionStatus) {
-        #expect(PermissionStatus(listenEventAccess: listenEventAccess, canListenEvents: canListen) == expected)
+    func status(atLaunch: TCCAccess, live: TCCAccess, expected: PermissionStatus) {
+        #expect(PermissionStatus(atLaunch: atLaunch, live: live) == expected)
     }
 }

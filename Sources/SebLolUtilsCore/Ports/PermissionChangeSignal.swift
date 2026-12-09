@@ -1,5 +1,6 @@
-/// Tells the app that a permission may have changed (macOS posts `com.apple.accessibility.api` when the
-/// Accessibility list changes). Only a hint to re-read: the reads stay the source of truth, and polling goes on.
+/// Tells the app that a permission may have changed (tccd posts `com.apple.tcc.access.changed` after every write;
+/// System Settings posts `com.apple.accessibility.api` when the Accessibility list changes). Only a hint to start a live
+/// read: the reads stay the source of truth.
 @MainActor
 public protocol PermissionChangeSignal: AnyObject {
 
