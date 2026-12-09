@@ -78,3 +78,19 @@ decision, USD 99/yr). macOS 26: user may have to allow the app under System Sett
   recovery + replug fixes it.
 - **ADR-005 (2026-12-09) `Clock` port renamed `WallClock`.** It shadowed the standard library's `Clock` protocol and
   forced module-qualified names in tests.
+- **ADR-006 (2026-12-09) Held entries survive flaky scans.** Dropped only on `.removed` or 3 consecutive missed
+  non-empty scans; an empty scan is "unknown". A device this app wrote during this boot that reads -1 is re-adopted from
+  its last entry, never "ignored". (R1 findings A, B.)
+- **ADR-007 (2026-12-09) Failed writes back off.** Retry after 2, 4, 8 … max 60 s on `WallClock`, log once; the toggle
+  shows the user's setting, the warning row shows the failure.
+- **ADR-008 (2026-12-09) `TerminationGuard` port.** Sudden and automatic termination are disabled while devices are held.
+- **ADR-009 (2026-12-09) Recovery record privacy.** No device names; file mode 0600; only the newest `.corrupt-*` kept.
+- **ADR-010 (2026-12-09) Single game-monitor subscriber.** `AppController` (Core/App) receives `LeagueState` (match +
+  lobby flag), calls `RawMouseController.gameChanged()`, then refreshes the menu. Workspace snapshot decisions are pure
+  Core code (`RunningApp`, `WorkspaceChange`); the adapter only pumps events. `AppShell` port covers pasteboard, About,
+  Login Items settings and terminate.
+- **ADR-011 (2026-12-09) Conventions.** Doubles `Fake…`/`Spy…`; ports used on main are `@MainActor`; `NoopLogSink`
+  instead of optional logger; lint allows only Foundation imports in Core. Restore Now lasts until the match ends.
+  The status line uses an SF Symbol, never the game's icon.
+- Known debt: `RawMouseController.swift` still ~440 lines after extracting ConflictTracker, LaunchRecovery,
+  RecoveryRecordWriter, MissedScanCounter, WriteRetryBackoff; split further when the next feature lands.
