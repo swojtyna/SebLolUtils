@@ -7,8 +7,8 @@ import Foundation
 /// - only hot keys that are enabled right now are turned off, and each is journaled before the call (write-ahead);
 /// - a hot key whose call fails is not journaled and not retried until the match ends or the user asks;
 /// - held hot keys are re-read on every reconcile and every 2 s tick: one that something turned back on is turned off
-///   again, at most 3 times per 60 s; after that it is left on, no longer counted, and a warning names the conflict
-///   until the match ends or Try Again (§4 C7);
+///   again, at most 3 times per 60 s for the whole match (a focus loss does not reset the budget); after that it is
+///   left on, no longer counted, and a warning names the conflict until the match ends or Try Again (§4 C7);
 /// - restore puts back the user's saved setting per hot key, never a blind enable: a shortcut the user switched off in
 ///   System Settings mid-match stays off;
 /// - a failed restore stays in the journal and is retried on the next reconcile and next launch.
@@ -29,7 +29,7 @@ public final class SystemShortcutsFeature: Feature {
     /// Calls that failed while desired; skipped until the match ends or Try Again.
     private var failed: Set<Int> = []
     private var journalFailed = false
-    /// Kept being turned back on by something else: left on until the match ends or Try Again.
+    /// Kept being turned back on by something else: left on until the match is not running or Try Again.
     private var overridden: Set<Int> = []
     private var reapplies = ReapplyLimiter<Int>()
 
@@ -78,7 +78,10 @@ public final class SystemShortcutsFeature: Feature {
     public func reconcile(_ context: FeatureContext) {
         self.context = context
         if !context.isDesired {
-            forgetFailures()
+            forgetFailedCalls()
+        }
+        if context.league.match == .notRunning {
+            forgetConflicts()
         }
         restore(disabled.subtracting(wanted))
         recheck()
@@ -89,7 +92,8 @@ public final class SystemShortcutsFeature: Feature {
     public func perform(_ command: FeatureCommand) {
         switch command {
         case .retry, .restoreNow:
-            forgetFailures()
+            forgetFailedCalls()
+            forgetConflicts()
             reconcile(context)
         case .clearNotice:
             setting.clearNotice()
@@ -146,9 +150,13 @@ private extension SystemShortcutsFeature {
         return Set(hotKeys).subtracting(ShortcutGroup.neverBlocked)
     }
 
-    func forgetFailures() {
+    func forgetFailedCalls() {
         failed = []
         journalFailed = false
+    }
+
+    /// The re-apply budget and the give-up state last the whole match: a focus loss (⌘Tab) keeps both (R2V).
+    func forgetConflicts() {
         overridden = []
         reapplies.reset()
     }

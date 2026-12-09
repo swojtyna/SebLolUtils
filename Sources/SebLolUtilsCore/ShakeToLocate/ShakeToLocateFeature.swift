@@ -142,6 +142,8 @@ private extension ShakeToLocateFeature {
     enum Constants {
 
         static let maxRecordAge: TimeInterval = 7 * 24 * 3600
+        /// A record dated further ahead means the clock was set back since: its age is unknown, so it counts as stale.
+        static let maxFutureSkew: TimeInterval = 24 * 3600
     }
 
     func recover(_ context: FeatureContext) {
@@ -188,12 +190,14 @@ private extension ShakeToLocateFeature {
     }
 
     /// Older than a week: turning shake off in System Settings writes the same value, so it may be the user's choice
-    /// by now (R2 S-L1). Records without a date (older app versions) are restored as before.
+    /// by now (R2 S-L1). Dated more than a day in the future (clock set back): age unknown, stale too (R2V). Records
+    /// without a date (older app versions) are restored as before.
     func isStale(_ record: ShakeToLocateRecord) -> Bool {
         guard let savedAt = record.savedAt else {
             return false
         }
-        return clock.now.timeIntervalSince(savedAt) > Constants.maxRecordAge
+        let age = clock.now.timeIntervalSince(savedAt)
+        return age > Constants.maxRecordAge || age < -Constants.maxFutureSkew
     }
 
     func restoreRecovered(_ record: ShakeToLocateRecord) {

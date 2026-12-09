@@ -184,6 +184,33 @@ struct ShakeToLocateLaunchTests {
         #expect(fakes.journal.stored == .none)
     }
 
+    @Test("A record dated over a day in the future (clock set back) is stale: not restored, notice")
+    func futureRecordStale() {
+        let saved = ShakeToLocateFakes.now.addingTimeInterval(30 * 24 * 3600)
+        let fakes = ShakeToLocateFakes(
+            stored: .disabled,
+            journal: .record(ShakeToLocateFakes.record(.enabled, savedAt: saved)),
+        )
+
+        makeSUT(fakes).launch(FeatureContext())
+
+        #expect(fakes.service.calls.isEmpty)
+        #expect(fakes.journal.stored == .none)
+    }
+
+    @Test("A record dated less than a day ahead (small clock skew) is still restored")
+    func slightlyFutureRecordRestored() {
+        let saved = ShakeToLocateFakes.now.addingTimeInterval(23 * 3600)
+        let fakes = ShakeToLocateFakes(
+            stored: .disabled,
+            journal: .record(ShakeToLocateFakes.record(.enabled, savedAt: saved)),
+        )
+
+        makeSUT(fakes).launch(FeatureContext())
+
+        #expect(fakes.service.stored == .enabled)
+    }
+
     // MARK: - Helpers
 
     private func makeSUT(_ fakes: ShakeToLocateFakes) -> ShakeToLocateFeature {
