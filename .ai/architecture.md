@@ -101,3 +101,28 @@ decision, USD 99/yr). macOS 26: user may have to allow the app under System Sett
   an IOKit termination of that service, or after 3 non-empty misses when a termination can't be mapped; an empty
   enumeration is unknown. Release restores any device written this boot (`WriteLedger`) that reads -1 and has no held
   entry. Missed-scan drops stay in the record until restored. (R1 verification finding.)
+
+## v0.2 decisions (user, 2026-12-09)
+- **ADR-014 Multi-feature host.** `Feature` protocol + `FeatureHost` in Core per `.ai/research/multi-feature.md`;
+  Raw Mouse wrapped by an adapter (controller untouched); one recovery file per feature with a scope (boot/persistent/
+  process); v0.1 `raw-mouse-recovery.json` unchanged. Menu: "During a match" section, one checkbox per feature.
+- **ADR-015 Cursor Lock = edge guard.** Listen-only event tap on its own thread; when the cursor leaves the lock area it
+  is warped back to the edge; events are never modified or created; no cursor detach; active only while the match is
+  frontmost. Geometry ported from heyitaki/cataclysm `JailMath.swift` (MIT notice kept). Known limit: a very fast flick
+  can show the cursor outside for one frame. Strict tap-rewrite mode may come later as an opt-in. Spec:
+  `.ai/research/cursor-lock.md`.
+- **ADR-016 Lock area editable from the menu (like LoLock).** Default = detected game window bounds (never read game
+  files); menu shows current area and offers presets + "Custom…" (small input dialog for width × height, display,
+  centered/offset); stored in settings; clamped to display bounds; resets to auto when the display layout changes.
+- **ADR-017 Input Monitoring permission.** Accepted. Handle denial properly: preflight (CGPreflightListenEventAccess),
+  request only when the user enables the feature, warning row with a button that deep-links to System Settings →
+  Privacy & Security → Input Monitoring, poll until granted, no relaunch; explain why in plain words.
+- **ADR-018 Hot Corners off for the whole game run** (GameClient launched → exited), Dock restart once each way;
+  originals persisted across reboot. Spec: `.ai/research/match-profile.md` A.
+- **ADR-019 Private APIs accepted** for Shake to Locate (`SLSPackagesDisableFindCursor`) and System Shortcuts
+  (`CGSSetSymbolicHotKeyEnabled`); resolved via dlsym; the option hides itself when the symbol is missing.
+- **ADR-020 System Shortcuts = one checkbox + submenu of 4 groups** (Mission Control & app windows; Spaces/desktop
+  switching incl. ⌃1–9; Spotlight & Launchpad; Notification Center), all on by default. ⌘Tab and screenshots never
+  blocked. Restore puts back the user's saved state, not a blind enable.
+- **ADR-021 Menu bar icons** from `Resources/MenuBar/*.png` (template images: idle outline, active filled, attention
+  badge), SF Symbol fallback when not bundled.

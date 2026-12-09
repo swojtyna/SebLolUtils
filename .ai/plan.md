@@ -17,6 +17,11 @@
 | M3 | System adapters (IOHID, Workspace game monitor, system events, JSON store, settings, login item, timer, clock, logger) | agent (parallel with M2 after M1) | done |
 | M4 | App: composition root, MenuBarExtra rendering MenuModel, icon states, signals, About | agent | done |
 | R1 | Review round: 3 reviewers (correctness / safety+restore / tests+architecture, one sceptic) + 1 "how others do it"; fixes | agents | done |
+| M6 | v0.2 refactor to FeatureHost (multi-feature.md §6 steps), menu bar icons | agent | todo |
+| M7 | Cursor Lock (edge guard, lock area menu, Input Monitoring flow) | agent (worktree) | todo |
+| M8 | Hot Corners, Shake to Locate, System Shortcuts | agents (worktrees) | todo |
+| R2 | Review round (3 + compare) and fixes; user tests spikes in Practice Tool | agents + user | todo |
+| M9 | README/previews update, v0.2.0 | architect | todo |
 | M5 | Manual verification on this Mac, README with screenshots, v0.1.0 release zip | architect | done |
 
 ## Open questions for the user (collect, don't block)
