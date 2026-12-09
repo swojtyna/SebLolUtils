@@ -94,3 +94,6 @@ decision, USD 99/yr). macOS 26: user may have to allow the app under System Sett
   The status line uses an SF Symbol, never the game's icon.
 - Known debt: `RawMouseController.swift` still ~440 lines after extracting ConflictTracker, LaunchRecovery,
   RecoveryRecordWriter, MissedScanCounter, WriteRetryBackoff; split further when the next feature lands.
+- **ADR-012 (2026-12-09) Dev-only `MenuPreviews` target.** Renders README images from `MenuModel` with ImageRenderer
+  (`scripts/render-previews.sh` → docs/images/). Native menu items can't render offscreen and this session has no
+  Screen Recording permission, so README images are labeled as rendered previews; replace with real screenshots later.
