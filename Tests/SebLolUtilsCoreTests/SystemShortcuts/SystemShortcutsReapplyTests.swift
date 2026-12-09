@@ -108,6 +108,30 @@ struct SystemShortcutsReapplyTests {
         #expect(sut.status == .active(count: hotKeys.disabledHotKeys.count))
     }
 
+    @Test("R2V: focus loss (⌘Tab) resets neither the 3 per 60 s budget nor the warning; the match end does")
+    func budgetKeptAcrossFocusLoss() {
+        let hotKeys = FakeSymbolicHotKeyService()
+        let clock = FakeClock()
+        let timer = FakeTimer()
+        let sut = ShortcutFeatureFactory.make(hotKeys: hotKeys, clock: clock, timer: timer)
+        var redisables = 0
+        for _ in 0 ..< 3 {
+            sut.reconcile(ShortcutContexts.inMatch)
+            redisables += reEnableCounting(79, times: 3, in: hotKeys, clock: clock, timer: timer)
+            sut.reconcile(ShortcutContexts.gameInBackground)
+        }
+        let warningInBackground = sut.status
+        sut.reconcile(ShortcutContexts.inMatch)
+        let leftOn = hotKeys.isEnabled(79)
+        sut.reconcile(ShortcutContexts.afterMatch)
+        sut.reconcile(ShortcutContexts.inMatch)
+
+        #expect(redisables == 3)
+        #expect(warningInBackground == .conflict(count: 1))
+        #expect(leftOn)
+        #expect(!hotKeys.isEnabled(79))
+    }
+
     // MARK: - Helpers
 
     /// Something turns `hotKey` back on `times` times, 10 s apart; each time a tick follows.
@@ -122,6 +146,22 @@ struct SystemShortcutsReapplyTests {
             hotKeys.runtime[hotKey] = true
             clock.advance(by: 10)
             timer.fire()
+        }
+    }
+
+    /// Like `reEnable`, 2 s apart; returns how many times the feature turned `hotKey` off again.
+    private func reEnableCounting(
+        _ hotKey: Int,
+        times: Int,
+        in hotKeys: FakeSymbolicHotKeyService,
+        clock: FakeClock,
+        timer: FakeTimer,
+    ) -> Int {
+        (0 ..< times).reduce(into: 0) { count, _ in
+            hotKeys.runtime[hotKey] = true
+            clock.advance(by: 2)
+            timer.fire()
+            count += hotKeys.isEnabled(hotKey) ? 0 : 1
         }
     }
 }
