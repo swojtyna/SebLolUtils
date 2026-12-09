@@ -136,3 +136,12 @@ decision, USD 99/yr). macOS 26: user may have to allow the app under System Sett
   (use `shared.systemEvents.child()`, `shared.termination.lease()`); register in `AppModel.makeController` features list.
 - Tests: `Tests/SebLolUtilsCoreTests/<Name>/` with its own fakes. Permissions listed in the descriptor are requested,
   polled and shown by the host.
+- **ADR-022 (2026-12-09, user) Cursor Restore = opt-in synthetic "A" — the only documented exception to rule 2.**
+  LoL on macOS sometimes leaves the system arrow instead of its cursor; no safe non-input fix exists
+  (`.ai/research/cursor-restore.md`). Separate checkbox, off by default, with a plain risk note (synthetic input,
+  Vanguard unknown; next left click becomes attack-move; may type "a" in chat). Detection: public
+  `NSCursor.currentSystem` polled ~4 Hz only while the match is frontmost; fire one "A" key press only after a detected
+  switch to the arrow, max once per 5 s, never while a mouse button is held. Needs Accessibility (event posting).
+- **ADR-023 (2026-12-09, user) Cursor Lock edge inset is a separate option, off by default.** Keeping the pointer
+  1–2 pt off the top edge / edges next to another display prevents the cursor bug trigger, but kills edge camera pan
+  (the user uses edge pan).
