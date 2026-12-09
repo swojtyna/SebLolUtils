@@ -7,13 +7,15 @@ final class FakeGameWindowSource: GameWindowSource {
     var pid: Int32? = 42
     var entries: [WindowEntry] = []
     var screens: [LockDisplay] = []
+    private(set) var windowReads = 0
 
     func gamePID() -> Int32? {
         pid
     }
 
     func windows() -> [WindowEntry] {
-        entries
+        windowReads += 1
+        return entries
     }
 
     func displays() -> [LockDisplay] {

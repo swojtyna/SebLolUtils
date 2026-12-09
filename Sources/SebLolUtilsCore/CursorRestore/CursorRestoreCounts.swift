@@ -15,6 +15,10 @@ public struct CursorRestoreCounts: Equatable, Sendable {
     public var heldButtonWaits = 0
     /// Polls that waited for the 5 s cooldown.
     public var cooldownWaits = 0
+    /// Polls skipped because the pointer was not over the game window (menu bar, other display, other window).
+    public var outsidePolls = 0
+    /// Presses held back because, checked live, the game was not frontmost or not under the pointer.
+    public var focusWaits = 0
 
     public init() {}
 }

@@ -45,6 +45,19 @@ public struct CursorRestoreTracker: Equatable, Sendable {
         return shouldPress(at: now, isButtonDown: isButtonDown)
     }
 
+    /// A poll with the pointer outside the game window: the arrow there proves nothing. Starts no flip and counts no
+    /// failure; the arrow has to show again for `arrowPollsBeforePress` polls inside.
+    public mutating func observeOutside() {
+        counts.outsidePolls += 1
+        arrowPolls = 0
+        needsRestore = false
+    }
+
+    /// `observe` asked for a press, but the live check found the game not frontmost or not under the pointer.
+    public mutating func recordFocusWait() {
+        counts.focusWaits += 1
+    }
+
     public mutating func recordPress(succeeded: Bool, at now: Date) {
         lastPress = now
         counts.presses += 1
