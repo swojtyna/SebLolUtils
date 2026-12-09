@@ -1,7 +1,9 @@
+import Foundation
 import SebLolUtilsCore
 import SwiftUI
 
-/// The three menu bar glyphs from the app's `MenuBarIcon`, each on a light and a dark menu bar, with what it means.
+/// The three menu bar glyphs from the app's `MenuBarIcon` (the PNGs in `Resources/MenuBar`, as bundled into the
+/// .app), each on a light and a dark menu bar, with what it means. Run from the repository root.
 struct IconSheetView: View {
 
     // MARK: - View
@@ -27,9 +29,11 @@ private extension IconSheetView {
         let label: String
     }
 
+    static let resources = URL(fileURLWithPath: "Resources/MenuBar", isDirectory: true)
+
     static let states: [Entry] = [
         Entry(state: .idle, label: "Idle: nothing changed"),
-        Entry(state: .holding, label: "Raw Mouse active"),
+        Entry(state: .holding, label: "Active during a match"),
         Entry(state: .error, label: "Needs attention"),
     ]
 
@@ -47,7 +51,7 @@ private extension IconSheetView {
     }
 
     func bar(_ state: IconState, background: Color, foreground: Color) -> some View {
-        Image(nsImage: MenuBarIcon.image(for: state))
+        Image(nsImage: MenuBarIcon.image(for: state, resources: Self.resources))
             .renderingMode(.template)
             .foregroundStyle(foreground)
             .frame(width: 64, height: 30)

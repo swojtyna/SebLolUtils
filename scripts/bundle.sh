@@ -46,6 +46,8 @@ step "assemble $app (version $VERSION, build $build_number)"
 rm -rf "$app" "$zip" "$stage"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+# Menu bar template icons (ADR-021); MenuBarIcon falls back to SF Symbols when they are missing.
+cp Resources/MenuBar/MenuBar*.png "$app/Contents/Resources/" || fail "could not copy the menu bar icons"
 
 # swiftbuild stamps the binary with sdk = deployment target, which makes macOS apply old-SDK compatibility behaviour.
 # Restore the real SDK version. Drop this once SwiftPM stamps the SDK correctly (re-check on each Swift release).
