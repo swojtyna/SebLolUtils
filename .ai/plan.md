@@ -1,15 +1,13 @@
 # Plan
 
 ## Handoff (overwrite each session, ≤ 3 KB)
-- 2026-12-09 evening: main 33110e5 has M6 (FeatureHost) + Hot Corners + Shake to Locate + System Shortcuts, 331 tests.
-- Cursor Lock (M7) paused at user's request (gaming): worktree ../SebLolUtils-lock, branch m7-cursor-lock, commit
-  655d9f4 (core: edge-guard controller, lock area, menu text) + 1 uncommitted file; next: System adapters (listen-only
-  tap, window bounds, Input Monitoring flow), assembly, rebase onto main (register in AppModel.makeFeatures).
-- Then: R2 review round, user Practice Tool tests (Dock restart in fullscreen, shortcuts, shake, cursor lock), v0.2.0.
-- Note: commit 79414ba on main doesn't build (merge glitch, fixed in 42a83fa). Use `set -o pipefail`/check exit code.
-- Flaky timing seen once: AccelerationConversionTests.readsNumber 0.0437 s — investigate in R2.
-- v0.1 testing: app holds -1 correctly in game (541/541 samples); slight slide on HUD/shop remains (likely game's
-  two cursor paths; Riot posted a critical macOS "Gameplay Issues" incident at 16:30 UTC).
+- 2026-12-09 late: v0.2 code complete on main (bdd11ce), 527 tests; R2 review + verification fixed; README + release
+  notes (docs/release-notes/v0.2.0.md) done; VERSION 0.2.0; NOT yet tagged/released.
+- v0.2.0 build installed in /Applications for the user's Practice Tool test. Release only after the user's test list:
+  welcome window + second launch, Raw Mouse, Cursor Lock (Input Monitoring grant, flicks, presets, edge pan, inset),
+  Hot Corners (Dock restart only in lobby, back after League quits), Shake, Shortcuts (⌃↑ ⌃←/→ ⌃1 ⌘Space blocked),
+  Restore League Cursor (Accessibility, no false A, A restores cursor, visible Dock doesn't block).
+- Remove leftover TCC entry "S1Spike" if the user wants.
 
 ## Milestones
 | # | Scope | Owner | Status |
@@ -20,10 +18,10 @@
 | M3 | System adapters (IOHID, Workspace game monitor, system events, JSON store, settings, login item, timer, clock, logger) | agent (parallel with M2 after M1) | done |
 | M4 | App: composition root, MenuBarExtra rendering MenuModel, icon states, signals, About | agent | done |
 | R1 | Review round: 3 reviewers (correctness / safety+restore / tests+architecture, one sceptic) + 1 "how others do it"; fixes | agents | done |
-| M6 | v0.2 refactor to FeatureHost (multi-feature.md §6 steps), menu bar icons | agent | todo |
-| M7 | Cursor Lock (edge guard, lock area menu, Input Monitoring flow) | agent (worktree) | todo |
-| M8 | Hot Corners, Shake to Locate, System Shortcuts | agents (worktrees) | todo |
-| R2 | Review round (3 + compare) and fixes; user tests spikes in Practice Tool | agents + user | todo |
+| M6 | v0.2 refactor to FeatureHost (multi-feature.md §6 steps), menu bar icons | agent | done |
+| M7 | Cursor Lock (edge guard, lock area menu, Input Monitoring flow) | agent (worktree) | done |
+| M8 | Hot Corners, Shake to Locate, System Shortcuts | agents (worktrees) | done |
+| R2 | Review round (3 + compare) and fixes; user tests spikes in Practice Tool | agents + user | done |
 | M9 | README/previews update, v0.2.0 | architect | todo |
 | M5 | Manual verification on this Mac, README with screenshots, v0.1.0 release zip | architect | done |
 
