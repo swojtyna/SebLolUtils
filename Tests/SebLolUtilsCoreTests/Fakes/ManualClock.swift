@@ -1,7 +1,7 @@
 import Foundation
 import SebLolUtilsCore
 
-final class ManualClock: SebLolUtilsCore.Clock {
+final class ManualClock: WallClock {
 
     private(set) var now: Date
 

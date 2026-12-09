@@ -18,7 +18,7 @@ Sources/SebLolUtilsCore/      pure logic, no system frameworks except Foundation
   Game/                       GameState, ActivationPolicy, gameState(from: RunningAppsSnapshot) pure derivation
   Menu/                       MenuModel = pure func of AppState -> [MenuItemModel] + IconState
   Ports/                      protocols: PointerDeviceService, GameMonitor, SystemEvents, RecoveryStore,
-                              SettingsStore, LoginItemService, Clock, RepeatingTimer, Logger port
+                              SettingsStore, LoginItemService, WallClock, RepeatingTimer, Logger port
 Sources/SebLolUtilsSystem/    adapters (IOKit, AppKit, ServiceManagement); thin, no decisions
   IOHIDPointerDeviceService   public simple client for reads/writes (spike), owns the client for its lifetime;
                               device add/remove via IOServiceAddMatchingNotification (public) or passive-client SPI
@@ -53,7 +53,7 @@ Bundle id: `io.github.swojtyna.SebLolUtils`. Min macOS 14 (`@Observable`, `SMApp
   filled while holding, badge on error. No "coming soon" rows.
 - **DI:** init injection, one composition root (`AppModel`), protocols named by role, system types suffixed by
   mechanism (`IOHID…`, `Workspace…`, `JSONFile…`). No singletons, no global state.
-- **Time:** injected `Clock` + `RepeatingTimer`; tests use `ManualClock`/`ManualTimer.fire()`. No sleeps anywhere in tests.
+- **Time:** injected `WallClock` + `RepeatingTimer`; tests use `ManualClock`/`ManualTimer.fire()`. No sleeps anywhere in tests.
 - **Logging:** `os.Logger` behind a small port; no `print`.
 
 ## Testing
@@ -76,3 +76,5 @@ decision, USD 99/yr). macOS 26: user may have to allow the app under System Sett
   Pure functions are extracted where natural (restoreValue, device filter, game-state derivation, menu model).
 - **ADR-004 (2026-12-09) No watcher process in v0.1.** Damage after a hard crash is per-device and volatile; launch
   recovery + replug fixes it.
+- **ADR-005 (2026-12-09) `Clock` port renamed `WallClock`.** It shadowed the standard library's `Clock` protocol and
+  forced module-qualified names in tests.
