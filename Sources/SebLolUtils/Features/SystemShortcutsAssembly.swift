@@ -18,7 +18,7 @@ enum SystemShortcutsAssembly {
                 directory: shared.journalDirectory,
                 fileName: "system-shortcuts-recovery.json",
             ),
-            bootSessionID: shared.systemEvents.child().bootSessionID,
+            bootSessionID: shared.bootSessionID,
             termination: shared.termination.lease(),
             logger: shared.logger(category: "SystemShortcuts"),
         ))

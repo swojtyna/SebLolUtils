@@ -56,6 +56,14 @@ struct SystemEventsFanoutTests {
         #expect(child.bootSessionID == "boot-7")
         #expect(child.runningBundleIDs() == ["com.example.tool"])
     }
+
+    @Test("The fan-out itself reads the boot session from the source without making a child")
+    func bootSessionWithoutChild() {
+        let source = FakeSystemEvents(bootSessionID: "boot-7")
+        let sut = makeSUT(source)
+
+        #expect(sut.bootSessionID == "boot-7")
+    }
 }
 
 // MARK: - Helpers

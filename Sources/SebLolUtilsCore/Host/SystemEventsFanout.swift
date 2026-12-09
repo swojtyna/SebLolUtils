@@ -18,6 +18,11 @@ public final class SystemEventsFanout {
 
     // MARK: - Public
 
+    /// The source's boot session, for features that only stamp it into a journal (no child needed).
+    public var bootSessionID: String {
+        source.bootSessionID
+    }
+
     public func child() -> any SystemEvents {
         let child = SystemEventsChild(source: source)
         children.append(child)
