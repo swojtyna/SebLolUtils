@@ -126,3 +126,13 @@ decision, USD 99/yr). macOS 26: user may have to allow the app under System Sett
   blocked. Restore puts back the user's saved state, not a blind enable.
 - **ADR-021 Menu bar icons** from `Resources/MenuBar/*.png` (template images: idle outline, active filled, attention
   badge), SF Symbol fallback when not bundled.
+
+## How to add a feature (since M6)
+- Core: `Sources/SebLolUtilsCore/<Name>/` — a class conforming to `Feature` (descriptor incl. permissions, `launch(_:)`,
+  `reconcile(_:)`, `perform(_:)`, `presentation(...)`, `diagnostics()`, `shutdown()`), its own ports, a `JournalRecord`
+  with a `scope` (boot / persistent / process).
+- System: `Sources/SebLolUtilsSystem/<Name>/` adapters; persistence via `JSONFileJournal<Rec>(directory:fileName:)`.
+- App: `Sources/SebLolUtils/Features/<Name>Assembly.swift` with `static func make(_ shared: SharedAdapters) -> any Feature`
+  (use `shared.systemEvents.child()`, `shared.termination.lease()`); register in `AppModel.makeController` features list.
+- Tests: `Tests/SebLolUtilsCoreTests/<Name>/` with its own fakes. Permissions listed in the descriptor are requested,
+  polled and shown by the host.
