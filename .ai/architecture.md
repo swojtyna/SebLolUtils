@@ -116,7 +116,8 @@ decision, USD 99/yr). macOS 26: user may have to allow the app under System Sett
   centered/offset); stored in settings; clamped to display bounds; resets to auto when the display layout changes.
 - **ADR-017 Input Monitoring permission.** Accepted. Handle denial properly: preflight (CGPreflightListenEventAccess),
   request only when the user enables the feature, warning row with a button that deep-links to System Settings →
-  Privacy & Security → Input Monitoring, poll until granted, no relaunch; explain why in plain words.
+  Privacy & Security → Input Monitoring, poll until granted; explain why in plain words. (Relaunch after a grant:
+  ADR-028.)
 - **ADR-018 Hot Corners off for the whole game run** (GameClient launched → exited), Dock restart once each way;
   originals persisted across reboot. Spec: `.ai/research/match-profile.md` A.
 - **ADR-019 Private APIs accepted** for Shake to Locate (`SLSPackagesDisableFindCursor`) and System Shortcuts
@@ -159,9 +160,17 @@ decision, USD 99/yr). macOS 26: user may have to allow the app under System Sett
   Mouse / Stop macOS interrupting / Experimental; subtitles ≤ 45 chars (MenuTextLengthTests). First launch shows a
   one-screen welcome window (WelcomePolicy/WelcomeContent in Core, AppShell.showWelcome); launching a second copy posts
   a bundle-scoped distributed notification so the running copy shows the welcome window, then the second copy quits.
-- **ADR-027 (2026-12-09) Live permission reads.** `PermissionService.probe` returns every raw macOS answer
+- **ADR-027 (2026-12-09) Live permission reads.** Superseded by ADR-028. `PermissionService.probe` returns every raw macOS answer
   (`PermissionProbe`); Core decides. Live check = `IOHIDCheckAccess` (PostEvent for Accessibility, ListenEvent for Input
   Monitoring); `AXIsProcessTrusted` and `CGPreflight…` are per-process caches, used only for "needs relaunch" (preflight
   false while the live check grants) or when there is no entry. Re-read on `com.apple.accessibility.api` and
   `com.apple.tcc.access.changed`, plus the 1 s poll. Still denied 10 s after Allow…/prompt: remove-and-add hint row
   (ad-hoc builds leave stale cdhash-bound entries). Diagnostics print the raw answers. See research/permissions.md.
+- **ADR-028 (2026-12-09) Permissions: fresh-process reads, one automatic relaunch.** tccd's log on a real Mac shows
+  `IOHIDCheckAccess` and `CGPreflight…` answer once per process, so ADR-027 never saw a grant made while running.
+  The app reads each permission in-process once at launch (what its tap and poster can use) and live through a copy of
+  its own executable (`--check-permissions`, Karabiner's pattern) on TCC change signals, menu open, wake and a 1 s poll
+  while a feature waits. Live grant + launch denial = needs relaunch: the app quits through the normal path and
+  relaunches itself (Karabiner, LinearMouse), marked `--relaunched-for-permissions`, never twice for the same
+  permission (then a manual "Relaunch to finish" row). Accessibility is requested with the AX prompt; the prompt only
+  without an entry, otherwise the Settings pane (AltTab). Remove-and-add hint row dropped. See research/permissions.md.
