@@ -83,8 +83,16 @@ cat > "$app/Contents/Info.plist" <<PLIST
 PLIST
 plutil -lint "$app/Contents/Info.plist" >/dev/null || fail "generated Info.plist is invalid"
 
-step "ad-hoc codesign"
-codesign --force --sign - --options runtime --timestamp=none "$app" || fail "codesign failed"
+# Signing identity: $SIGN_IDENTITY, else the first line of an untracked .signing-identity file, else ad-hoc ("-").
+# A stable identity (local self-signed cert or Developer ID) keeps macOS privacy permissions across rebuilds;
+# ad-hoc builds get a new code hash each time, so permissions must be removed and re-added after every rebuild.
+identity="${SIGN_IDENTITY:-}"
+if [[ -z "$identity" && -s .signing-identity ]]; then
+    identity="$(head -n 1 .signing-identity)"
+fi
+identity="${identity:--}"
+step "codesign (identity: $identity)"
+codesign --force --sign "$identity" --options runtime --timestamp=none "$app" || fail "codesign failed"
 codesign --verify --strict --verbose=2 "$app" || fail "codesign --verify --strict rejected $app"
 
 step "zip $zip"
