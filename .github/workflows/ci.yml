@@ -82,10 +82,12 @@ jobs:
           pattern: SebLolUtils-*
           merge-multiple: true
 
+      # Two assets with the same bytes: SebLolUtils.zip keeps the README link
+      # releases/latest/download/SebLolUtils.zip stable; the versioned copy is for archives.
       - name: Create GitHub Release
         run: |
-          zip="SebLolUtils-${GITHUB_REF_NAME}.zip"
-          mv SebLolUtils.zip "$zip"
-          gh release create "$GITHUB_REF_NAME" "$zip" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+          versioned="SebLolUtils-${GITHUB_REF_NAME}.zip"
+          cp SebLolUtils.zip "$versioned"
+          gh release create "$GITHUB_REF_NAME" SebLolUtils.zip "$versioned" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # bundle.sh: build a release SebLolUtils.app (universal arm64 + x86_64) and zip it.
-# Output: build/SebLolUtils.app and build/SebLolUtils.zip
+# Output: build/SebLolUtils.app and build/SebLolUtils.zip (the .app plus "Read me first.txt" with first-launch steps)
 # Version: $VERSION env var, else the VERSION file. Build number: $BUILD_NUMBER, else the version.
 # ARCHS="arm64" builds a single-arch app (faster local iteration).
 
@@ -18,6 +18,8 @@ min_macos="14.0"
 out="build"
 app="$out/$app_name.app"
 zip="$out/$app_name.zip"
+stage="$out/zip-root"
+readme_name="Read me first.txt"
 
 if [[ -z "${VERSION:-}" ]]; then
     [[ -s VERSION ]] || fail "no version: set VERSION=x.y.z or create a VERSION file"
@@ -41,7 +43,7 @@ bin="$(swift build -c release "${arch_flags[@]}" --show-bin-path)/$app_name"
 [[ -x "$bin" ]] || fail "built binary not found at $bin"
 
 step "assemble $app (version $VERSION, build $build_number)"
-rm -rf "$app" "$zip"
+rm -rf "$app" "$zip" "$stage"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 
 # swiftbuild stamps the binary with sdk = deployment target, which makes macOS apply old-SDK compatibility behaviour.
@@ -80,7 +82,38 @@ codesign --force --sign - --options runtime --timestamp=none "$app" || fail "cod
 codesign --verify --strict --verbose=2 "$app" || fail "codesign --verify --strict rejected $app"
 
 step "zip $zip"
-ditto -c -k --keepParent "$app" "$zip" || fail "could not create $zip"
+rm -rf "$stage"
+mkdir -p "$stage"
+ditto "$app" "$stage/$app_name.app" || fail "could not copy $app into $stage"
+cat > "$stage/$readme_name" <<'README'
+SebLolUtils: first launch
+=========================
+
+1. Move SebLolUtils.app to your Applications folder first (running it from Downloads breaks Launch at Login).
+
+2. Open it. macOS warns because the app is not notarized by Apple (that costs USD 99 a year),
+   not because anything was detected.
+
+   macOS 15 and later:
+   - Double-click SebLolUtils.app and click "Done" on the "Not Opened" dialog.
+   - Open System Settings > Privacy & Security, scroll to Security, click "Open Anyway".
+   - Click "Open Anyway" again in the dialog and enter your password.
+
+   macOS 14:
+   - Right-click (or Control-click) SebLolUtils.app, choose Open, then click Open.
+
+   Or, in Terminal:
+     xattr -dr com.apple.quarantine /Applications/SebLolUtils.app
+
+3. Look for the mouse icon in the menu bar. No icon?
+   - macOS 26 and later: System Settings > Menu Bar, turn SebLolUtils on.
+   - A menu bar manager (Ice, Bartender) may hide it; the app still works.
+
+4. Click the icon and turn on "Raw Mouse in Game". It is off until you turn it on.
+
+More: https://github.com/swojtyna/SebLolUtils
+README
+(cd "$stage" && ditto -c -k . "../$app_name.zip") || fail "could not create $zip"
 
 lipo -archs "$app/Contents/MacOS/$app_name" | sed 's/^/architectures: /'
 echo "bundle.sh: built $app and $zip"

@@ -1,0 +1,1 @@
+../SebLolUtils/MenuBarIcon.swift
