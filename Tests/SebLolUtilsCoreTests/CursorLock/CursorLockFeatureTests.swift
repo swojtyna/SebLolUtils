@@ -82,6 +82,23 @@ struct CursorLockFeatureTests {
         #expect(ports.tap.reviveCount == 1)
     }
 
+    @Test("The window missing from one poll keeps the last known bounds; a new game process forgets them")
+    func lastKnownWindow() {
+        let ports = CursorLockPorts()
+        let sut = makeSUT(ports)
+        sut.launch(match)
+
+        ports.windows.entries = []
+        ports.timer.fire()
+        let afterMiss = ports.tap.clamp
+        ports.windows.pid = 43
+        ports.timer.fire()
+
+        #expect(afterMiss == clamp)
+        #expect(ports.tap.clamp == nil)
+        #expect(sut.status == .noWindow)
+    }
+
     @Test("Window bounds change: the new clamp is pushed and a cursor left outside is pulled in once")
     func windowMoves() {
         let ports = CursorLockPorts()

@@ -17,6 +17,8 @@ public final class CursorLockFeature: Feature {
     private var context = FeatureContext()
     private var setting = LockAreaSetting.gameWindow
     private var window: DetectedWindow?
+    /// The process `window` belongs to: a window missing from one poll keeps its last known bounds for that process.
+    private var windowPID: Int32?
     private var displays: [LockDisplay] = []
     private var area: LockArea?
     private var pushedClamp: LockClamp?
@@ -165,14 +167,15 @@ private extension CursorLockFeature {
         didTapFail = !started
     }
 
-    /// Displays, the game window, and the "revert to auto" rule for an area made for another display layout.
+    /// Displays, the game window (or its last known bounds), and the "revert to auto" rule for an area made for another display layout.
     func refreshWorld() {
         displays = environment.windows.displays()
-        window = GameWindowSelection.select(
-            entries: environment.windows.windows(),
-            gamePID: environment.windows.gamePID(),
-            displays: displays,
-        )
+        let pid = environment.windows.gamePID()
+        let found = GameWindowSelection.select(entries: environment.windows.windows(), gamePID: pid, displays: displays)
+        if found != nil || pid != windowPID {
+            window = found
+            windowPID = pid
+        }
         if setting.isStale(for: displays) {
             setting = .gameWindow
             environment.store.save(setting)
