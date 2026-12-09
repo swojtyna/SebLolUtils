@@ -15,7 +15,7 @@ struct DiagnosticReportTests {
     macOS: Version 26.7 (Build 25H12), arm64
     Policy: whileFrontmost
     League: match frontmost, client open
-    Launch at Login: requires approval, last change failed
+    Launch at Login: requires approval, last change failed: Operation not permitted
     Other tools running: LinearMouse, Karabiner-Elements
     Raw Mouse: on, status active on 1 device(s)
     Mice: 0
@@ -29,7 +29,7 @@ struct DiagnosticReportTests {
             state: AppState(
                 league: LeagueState(match: .frontmost, isClientOpen: true),
                 loginItemStatus: .requiresApproval,
-                loginItemFailed: true,
+                loginItemError: "Operation not permitted",
             ),
             policy: .whileFrontmost,
             featureLines: ["Raw Mouse: on, status active on 1 device(s)", "Mice: 0"],
