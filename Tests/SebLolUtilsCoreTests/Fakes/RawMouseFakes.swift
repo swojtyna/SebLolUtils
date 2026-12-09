@@ -77,6 +77,11 @@ final class RawMouseFakes {
         return .record(RecoveryRecord(bootSessionID: boot, updatedAt: updatedAt, devices: entries))
     }
 
+    /// Routes game changes to `controller`, as the app's `AppController` does.
+    func routeGameChanges(to controller: RawMouseController) {
+        game.onChange = { [weak controller] _ in controller?.gameChanged() }
+    }
+
     /// HID writes made while `action` runs.
     func writes(during action: () -> Void) -> [FakeCall] {
         let count = devices.writes.count

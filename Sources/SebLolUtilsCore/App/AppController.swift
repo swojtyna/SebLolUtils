@@ -99,15 +99,15 @@ public final class AppController {
 
 private extension AppController {
 
-    /// The controller subscribed to the game monitor in `launch()`; the menu listens after it, so Raw Mouse
-    /// reconciles first and the menu then shows the result.
+    /// The only subscriber of the game monitor: Raw Mouse reconciles first, then the menu shows the result.
     func observe() {
         env.rawMouse.onChange = { [weak self] in self?.refresh() }
-        let rawMouseListener = env.game.onChange
-        env.game.onChange = { [weak self] league in
-            rawMouseListener?(league)
-            self?.refresh()
-        }
+        env.game.onChange = { [weak self] _ in self?.gameChanged() }
+    }
+
+    func gameChanged() {
+        env.rawMouse.gameChanged()
+        refresh()
     }
 
     func toggleRawMouse() {

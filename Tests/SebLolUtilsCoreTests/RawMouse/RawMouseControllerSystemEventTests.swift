@@ -73,6 +73,7 @@ private extension RawMouseControllerSystemEventTests {
 
     func makeHoldingSUT(_ fakes: RawMouseFakes) -> RawMouseController {
         let sut = RawMouseController(environment: fakes.environment)
+        fakes.routeGameChanges(to: sut)
         sut.setEnabled(true)
         sut.launch()
         fakes.game.send(.frontmost)

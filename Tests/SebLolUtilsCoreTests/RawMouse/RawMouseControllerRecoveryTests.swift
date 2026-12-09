@@ -129,6 +129,7 @@ private extension RawMouseControllerRecoveryTests {
     /// Not launched: each test launches inside its measured block.
     func makeSUT(_ fakes: RawMouseFakes, enabled: Bool) -> RawMouseController {
         let sut = RawMouseController(environment: fakes.environment)
+        fakes.routeGameChanges(to: sut)
         sut.setEnabled(enabled)
         return sut
     }

@@ -198,6 +198,7 @@ private extension RawMouseControllerApplyTests {
         policy: ActivationPolicy = .whileFrontmost,
     ) -> RawMouseController {
         let sut = RawMouseController(environment: fakes.environment, policy: policy)
+        fakes.routeGameChanges(to: sut)
         sut.setEnabled(enabled)
         sut.launch()
         return sut

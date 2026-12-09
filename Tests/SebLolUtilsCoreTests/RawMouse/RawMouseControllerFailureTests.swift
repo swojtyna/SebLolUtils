@@ -175,6 +175,7 @@ private extension RawMouseControllerFailureTests {
 
     func makeSUT(_ fakes: RawMouseFakes) -> RawMouseController {
         let sut = RawMouseController(environment: fakes.environment)
+        fakes.routeGameChanges(to: sut)
         sut.setEnabled(true)
         sut.launch()
         return sut

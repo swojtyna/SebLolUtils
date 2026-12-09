@@ -158,6 +158,26 @@ struct AppControllerTests {
         #expect(changes >= 2)
     }
 
+    @Test("Raw Mouse never subscribes to the game monitor itself; the app routes each change to it, then the menu")
+    func explicitGameRouting() {
+        let fakes = RawMouseFakes()
+        let rawMouse = RawMouseController(environment: fakes.environment)
+        rawMouse.setEnabled(true)
+        rawMouse.launch()
+        let rawMouseSubscribed = fakes.game.onChange != nil
+        let settings = InMemorySettingsStore()
+        settings.setEnabled(true, for: .rawMouse)
+        let sut = makeSUT(fakes, settings: settings, rawMouse: rawMouse)
+        sut.launch()
+        var statusAtFirstChange: RawMouseStatus?
+        sut.onChange = { statusAtFirstChange = statusAtFirstChange ?? sut.state.rawMouseStatus }
+
+        fakes.game.send(.frontmost)
+
+        #expect(!rawMouseSubscribed)
+        #expect(statusAtFirstChange == .active(deviceCount: 1))
+    }
+
     @Test("Copy Diagnostic Info, About and Login Items go to the shell and the service")
     func shellActions() {
         let shell = SpyAppShell()
@@ -200,9 +220,10 @@ private extension AppControllerTests {
         settings: InMemorySettingsStore = InMemorySettingsStore(),
         loginItem: FakeLoginItemService = FakeLoginItemService(),
         shell: SpyAppShell = SpyAppShell(),
+        rawMouse: RawMouseController? = nil,
     ) -> AppController {
         AppController(environment: AppEnvironment(
-            rawMouse: RawMouseController(environment: fakes.environment),
+            rawMouse: rawMouse ?? RawMouseController(environment: fakes.environment),
             game: fakes.game,
             devices: fakes.devices,
             settings: settings,

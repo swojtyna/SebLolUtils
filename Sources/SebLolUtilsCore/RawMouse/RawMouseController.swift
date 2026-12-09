@@ -94,6 +94,12 @@ public final class RawMouseController {
         env.timer.stop()
     }
 
+    /// The game monitor changed. Its owner routes changes here (the controller never subscribes to it), so other
+    /// listeners such as the menu can react after Raw Mouse in a fixed order.
+    public func gameChanged() {
+        reconcile()
+    }
+
     public func clearRecoveryNotice() {
         setNotice(nil)
     }
@@ -119,7 +125,6 @@ private extension RawMouseController {
 
     func subscribe() {
         env.devices.onEvent = { [weak self] event in self?.handle(event) }
-        env.game.onChange = { [weak self] _ in self?.reconcile() }
         env.system.onEvent = { [weak self] event in self?.handle(event) }
     }
 
