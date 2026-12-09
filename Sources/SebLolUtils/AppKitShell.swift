@@ -1,0 +1,48 @@
+import AppKit
+import SebLolUtilsCore
+
+/// `AppShell` over AppKit: general pasteboard, the standard About panel, `NSApplication.terminate`.
+final class AppKitShell: AppShell {
+
+    // MARK: - AppShell
+
+    func copyToPasteboard(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    /// A menu bar app is never active on its own, so it activates first or the panel opens behind other windows.
+    func showAboutPanel() {
+        NSApplication.shared.activate()
+        NSApplication.shared.orderFrontStandardAboutPanel(options: [.credits: Self.credits])
+    }
+
+    func terminate() {
+        NSApplication.shared.terminate(nil)
+    }
+}
+
+// MARK: - Private
+
+private extension AppKitShell {
+
+    enum Constants {
+
+        static let repository = "https://github.com/swojtyna/SebLolUtils"
+        static let disclaimer = "SebLolUtils isn't endorsed by Riot Games and doesn't reflect the views or opinions "
+            + "of Riot Games or anyone officially involved in producing or managing Riot Games properties. "
+            + "Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc."
+    }
+
+    static var credits: NSAttributedString {
+        let text = NSMutableAttributedString(
+            string: Constants.repository + "\n\n",
+            attributes: [.link: Constants.repository, .font: NSFont.systemFont(ofSize: 11)],
+        )
+        text.append(NSAttributedString(
+            string: Constants.disclaimer,
+            attributes: [.font: NSFont.systemFont(ofSize: 10), .foregroundColor: NSColor.secondaryLabelColor],
+        ))
+        return text
+    }
+}
