@@ -1,12 +1,20 @@
 import AppKit
 
 /// Owns the model for the whole process and connects the termination paths to `AppModel.shutdown()`.
+/// A second copy of the app exits in `init`, before the model (and any adapter) exists.
 final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Properties
 
-    let model = AppModel()
+    lazy var model = AppModel()
     private var signals: SignalTermination?
+
+    // MARK: - Lifecycle
+
+    override init() {
+        SingleInstanceGuard.exitIfAnotherCopyRuns()
+        super.init()
+    }
 
     // MARK: - NSApplicationDelegate
 
