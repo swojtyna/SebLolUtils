@@ -34,6 +34,7 @@ private extension ShakeToLocateMenuText {
 
         static let unavailable = "Not available on this version of macOS"
         static let restoredAfterCrash = "✓ Restored Shake to Locate after SebLolUtils quit unexpectedly"
+        static let restoredAtNextLogin = "✓ Turned Shake to Locate back on · takes effect after you log out"
         static let corruptRecord = "Saved Shake to Locate setting was unreadable · "
             + "check System Settings → Accessibility → Display"
         static let applyFailed = "⚠︎ Couldn't turn off Shake to Locate · Try Again"
@@ -46,6 +47,8 @@ private extension ShakeToLocateMenuText {
         switch notice {
         case .restoredAfterCrash:
             Text.restoredAfterCrash
+        case .restoredAtNextLogin:
+            Text.restoredAtNextLogin
         case .corruptRecordMovedAside:
             Text.corruptRecord
         case nil:

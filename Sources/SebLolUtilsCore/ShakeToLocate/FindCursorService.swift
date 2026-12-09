@@ -3,7 +3,8 @@
 @MainActor
 public protocol FindCursorService: AnyObject {
 
-    /// The private symbols resolved. When false the feature makes no calls.
+    /// The private symbols resolved. When false the feature makes no SkyLight calls; launch recovery still puts the
+    /// preference back through the public calls below.
     var isAvailable: Bool { get }
 
     func preference() -> FindCursorPreference
@@ -11,4 +12,6 @@ public protocol FindCursorService: AnyObject {
     func setDisabled(_ disabled: Bool)
     /// Deletes the preference (back to Apple's default). Call after `setDisabled(false)`, which applies the runtime state.
     func removePreference()
+    /// Writes `false` (shake enabled) with public CFPreferences only. WindowServer applies it at the next login.
+    func enablePreference()
 }

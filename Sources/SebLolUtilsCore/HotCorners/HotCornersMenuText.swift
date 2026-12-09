@@ -85,7 +85,7 @@ private extension HotCornersMenuText {
 
     static func noticeText(_ notice: SystemSettingNotice?) -> String? {
         switch notice {
-        case .restoredAfterCrash:
+        case .restoredAfterCrash, .restoredAtNextLogin:
             Text.restoredAfterCrash
         case .corruptRecordMovedAside:
             Text.corruptRecord

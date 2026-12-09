@@ -80,8 +80,8 @@ struct ShakeToLocateLaunchTests {
         #expect(sut.presentation(for: FeatureContext()).notice == nil)
     }
 
-    @Test("Symbols missing: the journal is kept for a later launch that can restore it")
-    func unavailableKeepsJournal() {
+    @Test("Symbols missing after a crash: the preference is put back with public CFPreferences, journal cleared")
+    func unavailableRestoresPreference() {
         let fakes = ShakeToLocateFakes(
             stored: .disabled,
             isAvailable: false,
@@ -91,8 +91,44 @@ struct ShakeToLocateLaunchTests {
 
         sut.launch(FeatureContext())
 
+        #expect(fakes.service.calls == [.enablePreference])
+        #expect(fakes.service.stored == .enabled)
+        #expect(fakes.journal.stored == .none)
+        #expect(sut.presentation(for: FeatureContext()).notice
+            == "✓ Turned Shake to Locate back on · takes effect after you log out")
+        #expect(sut.presentation(for: FeatureContext()).subtitle == "Not available on this version of macOS")
+    }
+
+    @Test("Symbols missing, the preference was absent: the key is deleted again")
+    func unavailableRemovesPreference() {
+        let fakes = ShakeToLocateFakes(
+            stored: .disabled,
+            isAvailable: false,
+            journal: .record(ShakeToLocateFakes.record(.absent)),
+        )
+        let sut = makeSUT(fakes)
+
+        sut.launch(FeatureContext())
+
+        #expect(fakes.service.calls == [.removePreference])
+        #expect(fakes.service.stored == .absent)
+        #expect(fakes.journal.stored == .none)
+    }
+
+    @Test("Symbols missing, the user turned shake back on meanwhile: nothing written, record dropped, no notice")
+    func unavailableUserChanged() {
+        let fakes = ShakeToLocateFakes(
+            stored: .enabled,
+            isAvailable: false,
+            journal: .record(ShakeToLocateFakes.record(.enabled)),
+        )
+        let sut = makeSUT(fakes)
+
+        sut.launch(FeatureContext())
+
         #expect(fakes.service.calls.isEmpty)
-        #expect(fakes.journal.operations.isEmpty)
+        #expect(fakes.journal.stored == .none)
+        #expect(sut.presentation(for: FeatureContext()).notice == nil)
     }
 
     // MARK: - Helpers

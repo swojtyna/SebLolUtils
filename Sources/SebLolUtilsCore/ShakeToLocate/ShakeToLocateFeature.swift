@@ -49,6 +49,7 @@ public final class ShakeToLocateFeature: Feature {
         self.context = context
         guard service.isAvailable else {
             status = .unavailable
+            recoverWithoutSkyLight()
             return
         }
         recover(context)
@@ -135,6 +136,30 @@ private extension ShakeToLocateFeature {
         } else {
             restoreRecovered(record)
         }
+    }
+
+    /// The private call is gone (e.g. after a macOS update) but a crash left shake off: put the preference back with
+    /// public CFPreferences, which WindowServer applies at the next login, and drop the record.
+    func recoverWithoutSkyLight() {
+        guard let record = setting.recover() else {
+            return
+        }
+        guard service.preference() == .disabled else {
+            setting.clear()
+            return
+        }
+        if record.original == .absent {
+            service.removePreference()
+        } else {
+            service.enablePreference()
+        }
+        guard service.preference() != .disabled else {
+            logger.log(.error, "Shake to Locate: could not write the preference back, the journal stays")
+            return
+        }
+        logger.log(.info, "Shake to Locate: preference restored without SkyLight; applies at the next login")
+        setting.clear()
+        setting.show(.restoredAtNextLogin)
     }
 
     func restoreRecovered(_ record: ShakeToLocateRecord) {
