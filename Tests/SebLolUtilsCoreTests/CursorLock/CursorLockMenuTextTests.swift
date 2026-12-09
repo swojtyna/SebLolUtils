@@ -84,6 +84,25 @@ struct CursorLockMenuTextTests {
         #expect(presentation == FeaturePresentation())
     }
 
+    @Test("On and waiting: lobby and background say so like the other features; no game says nothing")
+    func waitingSubtitles() {
+        let subtitle = { (league: LeagueState) in
+            CursorLockMenuText.presentation(
+                context: FeatureContext(league: league, isEnabled: true),
+                status: .waitingForGame,
+                setting: .gameWindow,
+                gameDisplay: nil,
+                notice: nil,
+            ).subtitle
+        }
+        let lobby = subtitle(LeagueState(match: .notRunning, isClientOpen: true))
+        let background = subtitle(LeagueState(match: .background, isClientOpen: true))
+
+        #expect(lobby == "Applies when the match starts")
+        #expect(background == "Paused while the game is in the background")
+        #expect(subtitle(LeagueState(match: .notRunning, isClientOpen: false)) == nil)
+    }
+
     @Test("Diagnostics carry status and sizes, never display names")
     func diagnostics() {
         let lines = CursorLockDiagnostics(

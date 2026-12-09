@@ -114,7 +114,7 @@ private extension ShakeToLocateMenuText {
     static func fixedSubtitle(_ status: ShakeToLocateStatus) -> String? {
         switch status {
         case .active:
-            "Off · back when the match ends"
+            "Shake off · back when the match ends"
         case .alreadyOff:
             "Already off in System Settings"
         case .unrecognizedSetting:

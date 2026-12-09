@@ -29,7 +29,7 @@ public enum CursorLockMenuText {
         isEdgeInsetOn: Bool = false,
     ) -> FeaturePresentation {
         FeaturePresentation(
-            subtitle: subtitle(status),
+            subtitle: subtitle(status, league: context.league),
             warnings: status == .tapFailed ? [retryWarning] : [],
             notice: notice,
             options: context.isEnabled
@@ -77,6 +77,8 @@ private extension CursorLockMenuText {
         static let noWindow = "Looking for the game window"
         static let deferred = "Starts when you release the mouse button"
         static let tapFailed = "Failed · the cursor is free"
+        static let lobby = "Applies when the match starts"
+        static let background = "Paused while the game is in the background"
         static let retry = "⚠︎ Cursor Lock failed · Try Again"
         static let custom = "Custom…"
         static let edgeInset = "Keep 2 pt Off Top & Shared Edges"
@@ -87,7 +89,7 @@ private extension CursorLockMenuText {
         MenuItemModel(.warning(title: Text.retry, action: .feature(.cursorLock, .retry)))
     }
 
-    static func subtitle(_ status: CursorLockStatus) -> String? {
+    static func subtitle(_ status: CursorLockStatus, league: LeagueState) -> String? {
         switch status {
         case .locked:
             Text.locked
@@ -97,7 +99,21 @@ private extension CursorLockMenuText {
             Text.deferred
         case .tapFailed:
             Text.tapFailed
-        case .off, .waitingForGame, .needsPermission:
+        case .waitingForGame:
+            waitingSubtitle(league)
+        case .off, .needsPermission:
+            nil
+        }
+    }
+
+    /// Same wording as the other features while on and waiting for the match.
+    static func waitingSubtitle(_ league: LeagueState) -> String? {
+        switch league.match {
+        case .background:
+            Text.background
+        case .notRunning:
+            league.isClientOpen ? Text.lobby : nil
+        case .frontmost:
             nil
         }
     }

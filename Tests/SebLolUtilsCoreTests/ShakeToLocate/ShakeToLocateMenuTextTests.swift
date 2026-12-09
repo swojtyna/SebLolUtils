@@ -42,7 +42,7 @@ struct ShakeToLocateMenuTextTests {
         SubtitleRow(true, .idle, lobby, "Applies when the match starts"),
         SubtitleRow(true, .idle, inMatch, "Paused until the match ends"),
         SubtitleRow(true, .idle, background, "Paused while the game is in the background"),
-        SubtitleRow(true, .active, inMatch, "Off · back when the match ends"),
+        SubtitleRow(true, .active, inMatch, "Shake off · back when the match ends"),
         SubtitleRow(true, .alreadyOff, inMatch, "Already off in System Settings"),
         SubtitleRow(true, .unrecognizedSetting, inMatch, "Left alone · unusual value in preferences"),
         SubtitleRow(true, .applyFailed, inMatch, "Failed · your setting is unchanged"),
