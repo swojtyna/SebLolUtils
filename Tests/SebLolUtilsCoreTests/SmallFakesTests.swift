@@ -5,9 +5,9 @@ import Testing
 @Suite("Small fakes")
 struct SmallFakesTests {
 
-    @Test("ManualTimer ticks only while running")
+    @Test("FakeTimer ticks only while running")
     func manualTimer() {
-        let sut = ManualTimer()
+        let sut = FakeTimer()
         var ticks = 0
 
         sut.start(every: 2) { ticks += 1 }
@@ -19,9 +19,9 @@ struct SmallFakesTests {
         #expect(!sut.isRunning)
     }
 
-    @Test("ManualClock moves only when advanced")
+    @Test("FakeClock moves only when advanced")
     func manualClock() {
-        let sut = ManualClock()
+        let sut = FakeClock()
 
         sut.advance(by: 61)
 
@@ -30,7 +30,7 @@ struct SmallFakesTests {
 
     @Test("Settings start with every feature off")
     func settingsDefaults() {
-        let sut = InMemorySettingsStore()
+        let sut = FakeSettingsStore()
 
         #expect(FeatureID.allCases.allSatisfy { !sut.isEnabled($0) })
         #expect(!sut.launchAtLogin)

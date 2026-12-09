@@ -13,11 +13,29 @@ struct RawMouseControllerRecoveryTests {
         let fakes = RawMouseFakes(mice: [m1: -1], stored: storedM1())
         let sut = makeSUT(fakes, enabled: true)
 
-        let writes = fakes.writes { sut.launch() }
+        let calls = fakes.calls { sut.launch() }
 
-        #expect(writes == [.write(system, m1.id)])
+        #expect(calls == [.write(system, m1.id), .clear])
         #expect(fakes.store.stored == .none)
         #expect(sut.recoveryNotice == .restoredAfterCrash)
+    }
+
+    @Test("Restore after a crash fails: no success notice, pending warning; the notice follows a later restore")
+    func crashRestoreFails() {
+        let fakes = RawMouseFakes(mice: [m1: -1], stored: storedM1())
+        let sut = makeSUT(fakes, enabled: true)
+        fakes.devices.failWrites = [m1.id]
+
+        sut.launch()
+        let notice = sut.recoveryNotice
+        let status = sut.status
+        fakes.devices.failWrites = []
+        fakes.timer.fire()
+
+        #expect(notice == nil)
+        #expect(status == .restorePending)
+        #expect(sut.recoveryNotice == .restoredAfterCrash)
+        #expect(sut.status == .waitingForGame)
     }
 
     @Test("11. Record from another boot is cleared without HID writes")
@@ -111,6 +129,7 @@ private extension RawMouseControllerRecoveryTests {
     /// Not launched: each test launches inside its measured block.
     func makeSUT(_ fakes: RawMouseFakes, enabled: Bool) -> RawMouseController {
         let sut = RawMouseController(environment: fakes.environment)
+        fakes.routeGameChanges(to: sut)
         sut.setEnabled(enabled)
         return sut
     }

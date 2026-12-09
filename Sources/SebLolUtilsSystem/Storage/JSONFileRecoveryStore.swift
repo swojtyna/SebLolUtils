@@ -1,9 +1,10 @@
 import Foundation
 import SebLolUtilsCore
 
-/// `RecoveryStore` as one JSON file, `<directory>/raw-mouse-recovery.json`, written atomically.
-/// A file that cannot be read or decoded is reported as `.corrupt` (the store never guesses values from it) and stays
-/// in place until the caller calls `moveCorruptAside()`, which renames it to `…json.corrupt-<timestamp>` once.
+/// `RecoveryStore` as one JSON file, `<directory>/raw-mouse-recovery.json`, written atomically, readable by the user
+/// only (0600). A file that cannot be read or decoded is reported as `.corrupt` (the store never guesses values from
+/// it) and stays in place until the caller calls `moveCorruptAside()`, which renames it to `…json.corrupt-<timestamp>`
+/// and deletes older corrupt copies.
 public final class JSONFileRecoveryStore: RecoveryStore {
 
     // MARK: - Properties
@@ -45,6 +46,7 @@ public final class JSONFileRecoveryStore: RecoveryStore {
     public func save(_ record: RecoveryRecord) throws {
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         try encode(record).write(to: fileURL, options: .atomic)
+        try fileManager.setAttributes([.posixPermissions: Constants.permissions], ofItemAtPath: fileURL.path)
     }
 
     public func clear() throws {
@@ -52,12 +54,13 @@ public final class JSONFileRecoveryStore: RecoveryStore {
         try fileManager.removeItem(at: fileURL)
     }
 
-    /// Renames the record to `…json.corrupt-<timestamp>`. If the rename fails the file is removed instead, so the same
-    /// garbage cannot block every launch; throws only when neither worked. No-op when there is no record.
+    /// Renames the record to `…json.corrupt-<timestamp>` and deletes older corrupt copies, so only the newest is kept.
+    /// If the rename fails the file is removed instead, so the same garbage cannot block every launch; throws only
+    /// when neither worked. No-op when there is no record.
     public func moveCorruptAside() throws {
         guard fileManager.fileExists(atPath: fileURL.path) else { return }
         let target = corruptFileURL()
-        try? fileManager.removeItem(at: target)
+        removeCorruptCopies()
         if (try? fileManager.moveItem(at: fileURL, to: target)) == nil {
             try fileManager.removeItem(at: fileURL)
         }
@@ -71,6 +74,15 @@ private extension JSONFileRecoveryStore {
     enum Constants {
         static let fileName = "raw-mouse-recovery.json"
         static let corruptSuffix = ".corrupt-"
+        static let permissions = NSNumber(value: 0o600)
+    }
+
+    func removeCorruptCopies() {
+        let prefix = Constants.fileName + Constants.corruptSuffix
+        let names = (try? fileManager.contentsOfDirectory(atPath: directory.path)) ?? []
+        for name in names where name.hasPrefix(prefix) {
+            try? fileManager.removeItem(at: directory.appendingPathComponent(name, isDirectory: false))
+        }
     }
 
     func decode(_ data: Data) throws -> RecoveryRecord? {

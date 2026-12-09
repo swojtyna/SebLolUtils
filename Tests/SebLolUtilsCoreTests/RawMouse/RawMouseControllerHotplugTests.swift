@@ -89,6 +89,76 @@ struct RawMouseControllerHotplugTests {
         #expect(readableWrites == [.write(system, m1.id)])
         #expect(sut.status == .waitingForGame)
     }
+
+    @Test("Wake gap: an empty scan is unknown; the same id back at -1 is still held and restored")
+    func emptyScanIsUnknown() {
+        let fakes = RawMouseFakes()
+        let sut = makeHoldingSUT(fakes)
+        fakes.devices.devices = []
+        fakes.externalWrite(nil, to: m1)
+
+        let gapCalls = fakes.calls { (0 ..< 5).forEach { _ in fakes.timer.fire() } }
+        fakes.devices.devices = [m1]
+        fakes.externalWrite(-1, to: m1)
+        fakes.timer.fire()
+        let endCalls = fakes.calls { fakes.game.send(.notRunning) }
+
+        #expect(gapCalls.isEmpty)
+        #expect(endCalls == [.write(system, m1.id), .clear])
+        #expect(sut.status == .waitingForGame)
+    }
+
+    @Test("Release during a wake gap keeps the entry pending and restores when the device is back at -1")
+    func releaseDuringGap() {
+        let fakes = RawMouseFakes()
+        let sut = makeHoldingSUT(fakes)
+        fakes.devices.devices = []
+        fakes.externalWrite(nil, to: m1)
+
+        fakes.game.send(.notRunning)
+        let status = sut.status
+        (0 ..< 5).forEach { _ in fakes.timer.fire() }
+        fakes.devices.devices = [m1]
+        fakes.externalWrite(-1, to: m1)
+        let writes = fakes.writes { fakes.timer.fire() }
+
+        #expect(status == .restorePending)
+        #expect(writes == [.write(system, m1.id)])
+        #expect(sut.status == .waitingForGame)
+    }
+
+    @Test("Missing from two scans keeps the entry; the third miss in a row drops it")
+    func droppedAfterThreeMisses() {
+        let fakes = RawMouseFakes(mice: [m1: system, m2: system])
+        let sut = makeHoldingSUT(fakes)
+        fakes.devices.devices = [m2]
+
+        fakes.timer.fire()
+        fakes.timer.fire()
+        let afterTwo = fakes.recorded.map(\.registryID)
+        fakes.timer.fire()
+
+        #expect(afterTwo == [m1.id.registryID, m2.id.registryID])
+        #expect(fakes.recorded.map(\.registryID) == [m2.id.registryID])
+        #expect(sut.status == .active(deviceCount: 1))
+    }
+
+    @Test("Unreadable and missing at release: kept for two scans, dropped on the third")
+    func releaseSideMisses() {
+        let fakes = RawMouseFakes(mice: [m1: system, m2: system])
+        let sut = makeHoldingSUT(fakes)
+        fakes.devices.devices = [m2]
+        fakes.externalWrite(nil, to: m1)
+
+        fakes.game.send(.notRunning)
+        fakes.timer.fire()
+        let status = sut.status
+        fakes.timer.fire()
+
+        #expect(status == .restorePending)
+        #expect(fakes.store.stored == .none)
+        #expect(sut.status == .waitingForGame)
+    }
 }
 
 // MARK: - Helpers
@@ -97,6 +167,7 @@ private extension RawMouseControllerHotplugTests {
 
     func makeHoldingSUT(_ fakes: RawMouseFakes) -> RawMouseController {
         let sut = RawMouseController(environment: fakes.environment)
+        fakes.routeGameChanges(to: sut)
         sut.setEnabled(true)
         sut.launch()
         fakes.game.send(.frontmost)

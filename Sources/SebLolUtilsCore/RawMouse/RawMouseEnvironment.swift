@@ -1,4 +1,5 @@
 /// The ports `RawMouseController` talks to.
+@MainActor
 public struct RawMouseEnvironment {
 
     public let devices: any PointerDeviceService
@@ -7,7 +8,8 @@ public struct RawMouseEnvironment {
     public let store: any RecoveryStore
     public let clock: any WallClock
     public let timer: any RepeatingTimer
-    public let logger: (any LogSink)?
+    public let termination: any TerminationGuard
+    public let logger: any LogSink
 
     public init(
         devices: any PointerDeviceService,
@@ -16,7 +18,8 @@ public struct RawMouseEnvironment {
         store: any RecoveryStore,
         clock: any WallClock,
         timer: any RepeatingTimer,
-        logger: (any LogSink)? = nil,
+        termination: any TerminationGuard,
+        logger: any LogSink = NoopLogSink(),
     ) {
         self.devices = devices
         self.game = game
@@ -24,6 +27,7 @@ public struct RawMouseEnvironment {
         self.store = store
         self.clock = clock
         self.timer = timer
+        self.termination = termination
         self.logger = logger
     }
 }

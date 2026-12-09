@@ -15,12 +15,23 @@ final class RawMouseFakes {
     let devices: FakePointerDeviceService
     let game: FakeGameMonitor
     let system: FakeSystemEvents
-    let store: InMemoryRecoveryStore
-    let clock = ManualClock()
-    let timer = ManualTimer()
+    let store: FakeRecoveryStore
+    let clock = FakeClock()
+    let timer = FakeTimer()
+    let logger = SpyLogSink()
+    let termination = SpyTerminationGuard()
 
     var environment: RawMouseEnvironment {
-        RawMouseEnvironment(devices: devices, game: game, system: system, store: store, clock: clock, timer: timer)
+        RawMouseEnvironment(
+            devices: devices,
+            game: game,
+            system: system,
+            store: store,
+            clock: clock,
+            timer: timer,
+            termination: termination,
+            logger: logger,
+        )
     }
 
     /// Devices in the stored record, or [] when nothing is stored.
@@ -47,7 +58,7 @@ final class RawMouseFakes {
         )
         self.game = FakeGameMonitor(state: game)
         system = FakeSystemEvents()
-        store = InMemoryRecoveryStore(stored: stored, log: log)
+        store = FakeRecoveryStore(stored: stored, log: log)
     }
 
     // MARK: - Public
@@ -58,13 +69,17 @@ final class RawMouseFakes {
             key: device.accelerationKey,
             original: original,
             globalAtCapture: global,
-            name: device.name,
         )
     }
 
     static func record(_ entries: [HeldDevice], boot: String = "boot-1") -> RecoveryLoadResult {
         let updatedAt = Date(timeIntervalSinceReferenceDate: 0)
         return .record(RecoveryRecord(bootSessionID: boot, updatedAt: updatedAt, devices: entries))
+    }
+
+    /// Routes game changes to `controller`, as the app's `AppController` does.
+    func routeGameChanges(to controller: RawMouseController) {
+        game.onChange = { [weak controller] _ in controller?.gameChanged() }
     }
 
     /// HID writes made while `action` runs.

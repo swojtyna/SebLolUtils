@@ -1,11 +1,13 @@
 import SebLolUtilsCore
 
-final class InMemoryRecoveryStore: RecoveryStore {
+final class FakeRecoveryStore: RecoveryStore {
 
     // MARK: - Properties
 
     var stored: RecoveryLoadResult
     var failSaves = false
+    /// Runs inside `clear()`, to check what happened before it.
+    var onClear: (() -> Void)?
     private(set) var operations: [FakeCall] = []
     private let log: FakeCallLog
 
@@ -31,6 +33,7 @@ final class InMemoryRecoveryStore: RecoveryStore {
     }
 
     func clear() throws {
+        onClear?()
         note(.clear)
         stored = .none
     }
@@ -43,7 +46,7 @@ final class InMemoryRecoveryStore: RecoveryStore {
 
 // MARK: - Private
 
-private extension InMemoryRecoveryStore {
+private extension FakeRecoveryStore {
 
     func note(_ call: FakeCall) {
         operations.append(call)

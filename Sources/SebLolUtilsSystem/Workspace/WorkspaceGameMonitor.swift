@@ -1,9 +1,9 @@
 import AppKit
 import SebLolUtilsCore
 
-/// `GameMonitor` for League from `NSWorkspace` launch/terminate/activate notifications. The state is
-/// recomputed from the whole process list on every event (and on wake), so it follows the process list, not
-/// launch/terminate counts: two instances of the game behave correctly. Only public process metadata is read.
+/// `GameMonitor` for League from `NSWorkspace` launch/terminate/activate notifications: a thin event pump. Every event
+/// (and wake) maps the process list to `RunningApp`s; the decisions live in Core (`RunningAppsSnapshot`,
+/// `LeagueState`). Only public process metadata is read.
 public final class WorkspaceGameMonitor: NSObject, GameMonitor {
 
     // MARK: - Properties
@@ -17,7 +17,7 @@ public final class WorkspaceGameMonitor: NSObject, GameMonitor {
     public init(workspace: NSWorkspace = .shared) {
         self.workspace = workspace
         super.init()
-        state = LeagueState(snapshot: makeSnapshot(excluding: nil))
+        state = LeagueState(snapshot: makeSnapshot(.other))
         observe()
     }
 }
@@ -41,33 +41,30 @@ private extension WorkspaceGameMonitor {
     }
 
     @objc func workspaceChanged(_ notification: Notification) {
-        let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-        let snapshot = switch notification.name {
+        let app = (notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication).map(runningApp)
+        let change: WorkspaceChange = switch notification.name {
         case NSWorkspace.didTerminateApplicationNotification:
-            makeSnapshot(excluding: app?.processIdentifier)
+            .terminated(pid: app?.pid)
         case NSWorkspace.didActivateApplicationNotification:
-            makeSnapshot(excluding: nil, activated: app)
+            .activated(app)
         default:
-            makeSnapshot(excluding: nil)
+            .other
         }
-        let newState = LeagueState(snapshot: snapshot)
+        let newState = LeagueState(snapshot: makeSnapshot(change))
         guard newState != state else { return }
         state = newState
         onChange?(newState)
     }
 
-    /// `runningApplications` may still list the app that just terminated, so it is excluded by pid. The app named by
-    /// an activation notification is taken as frontmost even if `frontmostApplication` has not caught up yet.
-    func makeSnapshot(excluding terminatedPID: pid_t?, activated: NSRunningApplication? = nil) -> RunningAppsSnapshot {
-        let alive = workspace.runningApplications.filter {
-            !$0.isTerminated && $0.processIdentifier != terminatedPID
-        }
-        let frontmost = (activated ?? workspace.frontmostApplication).flatMap { app in
-            app.isTerminated || app.processIdentifier == terminatedPID ? nil : app.bundleIdentifier
-        }
-        return RunningAppsSnapshot(
-            runningBundleIDs: alive.compactMap(\.bundleIdentifier),
-            frontmostBundleID: frontmost,
+    func makeSnapshot(_ change: WorkspaceChange) -> RunningAppsSnapshot {
+        RunningAppsSnapshot(
+            running: workspace.runningApplications.map(runningApp),
+            frontmost: workspace.frontmostApplication.map(runningApp),
+            change: change,
         )
+    }
+
+    func runningApp(_ app: NSRunningApplication) -> RunningApp {
+        RunningApp(pid: app.processIdentifier, bundleID: app.bundleIdentifier, isTerminated: app.isTerminated)
     }
 }

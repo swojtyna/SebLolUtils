@@ -23,16 +23,23 @@ public final class RawMouseController {
     private var isSleeping = false
     private var isSessionActive = true
     private var isTerminating = false
-    /// "Restore Now" during a match: stay released until the game stops being active.
+    /// "Restore Now" during a match: stay released until the match ends (alt-tabbing does not end it).
     private var isSuspended = false
+    /// Launch found a crashed session to give back: the notice waits until the restore really succeeded.
+    private var isCrashRestorePending = false
     private var held: [HeldDevice] = []
     /// Devices that already read -1 with no record: the user's own choice, never touched this session.
     private var ignored: Set<PointerDeviceID> = []
-    private var conflicted: Set<PointerDeviceID> = []
-    /// Entry as it was before the first rewrite in the conflict window, to undo adopting a flapping value.
-    private var entriesBeforeRewrites: [PointerDeviceID: HeldDevice] = [:]
-    private var detector = RewriteConflictDetector()
+    /// Last entry of every device this app wrote -1 to (registry ids are unique within a boot). Such a device reading
+    /// -1 without an entry is ours, never the user's choice.
+    private var written: [PointerDeviceID: HeldDevice] = [:]
+    private var conflicts = ConflictTracker()
+    private var missedScans = MissedScanCounter()
+    private var backoff = WriteRetryBackoff()
     private var lastHoldFailed = false
+    private var blocksTermination = false
+    /// Display names from the latest scan, for the conflict status only (never persisted).
+    private var deviceNames: [PointerDeviceID: String] = [:]
 
     // MARK: - Lifecycle
 
@@ -52,10 +59,8 @@ public final class RawMouseController {
         isLaunched = true
         let recovered = loadRecord()
         subscribe()
+        isCrashRestorePending = recovered && !isDesired
         reconcile()
-        if recovered, !isDesired {
-            setNotice(.restoredAfterCrash)
-        }
     }
 
     public func setEnabled(_ enabled: Bool) {
@@ -89,6 +94,12 @@ public final class RawMouseController {
         env.timer.stop()
     }
 
+    /// The game monitor changed. Its owner routes changes here (the controller never subscribes to it), so other
+    /// listeners such as the menu can react after Raw Mouse in a fixed order.
+    public func gameChanged() {
+        reconcile()
+    }
+
     public func clearRecoveryNotice() {
         setNotice(nil)
     }
@@ -113,9 +124,17 @@ private extension RawMouseController {
     // MARK: Events
 
     func subscribe() {
-        env.devices.onEvent = { [weak self] _ in self?.reconcile() }
-        env.game.onChange = { [weak self] _ in self?.reconcile() }
+        env.devices.onEvent = { [weak self] event in self?.handle(event) }
         env.system.onEvent = { [weak self] event in self?.handle(event) }
+    }
+
+    /// Only a `.removed` event proves a device is gone; any event re-reads everything.
+    func handle(_ event: PointerDeviceEvent) {
+        if case .removed(let id) = event, heldIndex(of: id) != nil {
+            removeHeld(id)
+            persist()
+        }
+        reconcile()
     }
 
     func handle(_ event: SystemEvent) {
@@ -136,15 +155,20 @@ private extension RawMouseController {
         guard isLaunched else {
             return
         }
-        if !isGameActive {
+        if env.game.state.match == .notRunning {
             isSuspended = false
         }
+        let present = env.devices.currentDevices()
+        present.forEach { deviceNames[$0.id] = $0.name }
+        dropGone(present: Set(present.map(\.id)))
         if isDesired {
-            hold()
+            hold(present)
         } else {
             release()
         }
         updateTimer()
+        updateTerminationGuard()
+        updateCrashNotice()
         updateStatus()
     }
 
@@ -152,28 +176,23 @@ private extension RawMouseController {
 
     /// Returns true when a record from this boot was loaded as held state.
     func loadRecord() -> Bool {
-        switch env.store.load() {
-        case .none:
+        let recovery = LaunchRecovery(store: env.store, bootSessionID: env.system.bootSessionID, logger: env.logger)
+        switch recovery.load() {
+        case .nothing:
             return false
-        case .corrupt:
-            attempt("move corrupt recovery record aside") { try env.store.moveCorruptAside() }
+        case .corruptMovedAside:
             setNotice(.corruptRecordMovedAside)
             return false
-        case .record(let record):
-            guard record.bootSessionID == env.system.bootSessionID else {
-                attempt("clear recovery record from an earlier boot") { try env.store.clear() }
-                return false
-            }
-            held = record.devices
-            return !held.isEmpty
+        case .held(let entries):
+            held = entries
+            held.forEach { written[$0.deviceID] = $0 }
+            return true
         }
     }
 
     // MARK: Hold
 
-    func hold() {
-        let present = env.devices.currentDevices()
-        dropVanished(present: Set(present.map(\.id)))
+    func hold(_ present: [PointerDevice]) {
         var failed = false
         for device in present where !hold(device) {
             failed = true
@@ -187,70 +206,101 @@ private extension RawMouseController {
             return true
         }
         if let index = heldIndex(of: device.id) {
-            guard current != Self.rawValue, !conflicted.contains(device.id) else {
-                return true
-            }
             return reassert(at: index, current: current)
         }
+        return capture(device, current: current)
+    }
+
+    /// A device without an entry: capture its value (write-ahead, then -1), adopt it, or leave it to the user.
+    func capture(_ device: PointerDevice, current: Int32) -> Bool {
         guard !ignored.contains(device.id) else {
             return true
         }
         guard current != Self.rawValue else {
-            ignored.insert(device.id)
+            adoptOrIgnore(device.id)
             return true
+        }
+        guard backoff.canAttempt(device.id, at: now) else {
+            return false
         }
         held.append(makeEntry(for: device, original: current))
         return persistThenWriteRaw(device.id)
     }
 
+    /// A held device read `current`: if someone changed it, adopt the value and write -1 again (unless in conflict).
     func reassert(at index: Int, current: Int32) -> Bool {
-        let id = deviceID(of: held[index])
-        switch detector.registerRewrite(of: id, at: now) {
-        case .conflict:
-            enterConflict(at: index)
+        guard current != Self.rawValue, !conflicts.isConflicted(held[index].deviceID) else {
             return true
-        case .firstInWindow:
-            entriesBeforeRewrites[id] = held[index]
-        case .allowed:
-            break
+        }
+        if case .stop(let before) = conflicts.registerRewrite(of: held[index], at: now) {
+            if let before {
+                held[index] = before
+                persist()
+            }
+            env.logger.log(.info, "Raw Mouse: another writer keeps changing a device; stopped rewriting it")
+            return true
         }
         held[index].original = current
         held[index].globalAtCapture = env.devices.systemAcceleration()
-        return persistThenWriteRaw(id)
+        return persistThenWriteRaw(held[index].deviceID)
     }
 
-    func enterConflict(at index: Int) {
-        let id = deviceID(of: held[index])
-        conflicted.insert(id)
-        if let before = entriesBeforeRewrites[id] {
-            held[index] = before
-            persist()
+    /// A device at -1 with no entry: ours if this app wrote it this boot (re-adopt its last entry), else the user's.
+    func adoptOrIgnore(_ id: PointerDeviceID) {
+        guard let entry = written[id] else {
+            ignored.insert(id)
+            return
         }
-        env.logger?.log(.info, "Raw Mouse: another writer keeps changing a device; stopped rewriting it")
+        held.append(entry)
+        persist()
     }
 
-    /// Write-ahead: the record holds the entry before the HID write. On failure the entry is dropped again.
+    /// Write-ahead: the record holds the entry before the HID write. When the write reports failure the device is read
+    /// again: at -1 it landed after all; unreadable keeps the entry (it may be ours); any other value drops it.
     func persistThenWriteRaw(_ id: PointerDeviceID) -> Bool {
         guard persist() else {
             removeHeld(id)
+            backoff.recordFailure(of: id, at: now)
             return false
         }
-        guard env.devices.setAcceleration(Self.rawValue, of: id) else {
-            env.logger?.log(.error, "Raw Mouse: writing -1 failed")
-            removeHeld(id)
-            persist()
-            return false
+        if let index = heldIndex(of: id) {
+            written[id] = held[index]
         }
-        return true
+        let current = writeRaw(id)
+        guard current != Self.rawValue else {
+            backoff.recordSuccess(of: id)
+            return true
+        }
+        writeFailed(id, current: current)
+        return false
     }
 
-    func dropVanished(present: Set<PointerDeviceID>) {
-        ignored.formIntersection(present)
-        let vanished = held.map(deviceID).filter { !present.contains($0) }
-        guard !vanished.isEmpty else {
+    /// Unreadable after the failed write keeps the entry (it may be ours); a real value drops it.
+    func writeFailed(_ id: PointerDeviceID, current: Int32?) {
+        if backoff.recordFailure(of: id, at: now) {
+            env.logger.log(.error, "Raw Mouse: writing -1 failed; retrying with backoff")
+        }
+        if current != nil {
+            removeHeld(id)
+            persist()
+        }
+    }
+
+    /// The value after writing -1: -1 when it landed, even if the write reported failure.
+    func writeRaw(_ id: PointerDeviceID) -> Int32? {
+        env.devices.setAcceleration(Self.rawValue, of: id) ? Self.rawValue : env.devices.acceleration(of: id)
+    }
+
+    /// Drops held entries missing from three non-empty scans in a row; an empty scan proves nothing.
+    func dropGone(present: Set<PointerDeviceID>) {
+        if !present.isEmpty {
+            ignored.formIntersection(present)
+        }
+        let gone = missedScans.record(scan: present, tracked: held.map(\.deviceID))
+        guard !gone.isEmpty else {
             return
         }
-        vanished.forEach(removeHeld)
+        gone.forEach(removeHeld)
         persist()
     }
 
@@ -269,20 +319,20 @@ private extension RawMouseController {
 
     /// Returns true when the entry can be dropped: restored, or the value is no longer ours (never clobber).
     func restore(_ entry: HeldDevice) -> Bool {
-        let id = deviceID(of: entry)
+        let id = entry.deviceID
         guard let current = env.devices.acceleration(of: id) else {
-            // Unreadable but still present (HID down after wake): keep it and retry on the next tick.
-            return !env.devices.currentDevices().contains { $0.id == id }
+            // Unreadable (HID down after wake): keep it; `dropGone` decides when the device is really gone.
+            return false
         }
         guard current == Self.rawValue else {
             return true
         }
         guard let value = restoreValue(for: entry, system: env.devices.systemAcceleration()) else {
-            env.logger?.log(.error, "Raw Mouse: no safe value to restore; leaving the device alone")
+            env.logger.log(.error, "Raw Mouse: no safe value to restore; leaving the device alone")
             return true
         }
         guard env.devices.setAcceleration(value, of: id) else {
-            env.logger?.log(.error, "Raw Mouse: restore write failed; will retry")
+            env.logger.log(.error, "Raw Mouse: restore write failed; will retry")
             return false
         }
         return true
@@ -292,9 +342,8 @@ private extension RawMouseController {
 
     func resetSession() {
         ignored.removeAll()
-        conflicted.removeAll()
-        entriesBeforeRewrites.removeAll()
-        detector.reset()
+        conflicts.reset()
+        backoff.reset()
         lastHoldFailed = false
     }
 
@@ -307,6 +356,14 @@ private extension RawMouseController {
         }
     }
 
+    func updateTerminationGuard() {
+        guard blocksTermination != !held.isEmpty else {
+            return
+        }
+        blocksTermination = !held.isEmpty
+        env.termination.setSuddenTerminationAllowed(!blocksTermination)
+    }
+
     func updateStatus() {
         let newStatus = currentStatus()
         guard newStatus != status else {
@@ -317,23 +374,30 @@ private extension RawMouseController {
     }
 
     func currentStatus() -> RawMouseStatus {
-        if !isDesired, !held.isEmpty {
-            return .restorePending
+        let conflict = conflicts.firstConflicted(in: held).map { entry in
+            (
+                deviceName: deviceNames[entry.deviceID] ?? "the mouse",
+                suspectedApps: KnownBundleIDs.suspectedPointerTools(running: env.system.runningBundleIDs()),
+            )
         }
-        guard isEnabled else {
-            return .off
+        return RawMouseStatus(
+            isEnabled: isEnabled,
+            isDesired: isDesired,
+            heldCount: held.count,
+            holdFailed: lastHoldFailed,
+            conflict: conflict,
+        )
+    }
+
+    /// "Restored after crash" only once nothing is held any more; a new match takes over the recorded entries.
+    func updateCrashNotice() {
+        guard isCrashRestorePending, isDesired || held.isEmpty else {
+            return
         }
-        guard isDesired else {
-            return .waitingForGame
+        isCrashRestorePending = false
+        if !isDesired {
+            setNotice(.restoredAfterCrash)
         }
-        if lastHoldFailed {
-            return .writeFailed
-        }
-        if let entry = held.first(where: { conflicted.contains(deviceID(of: $0)) }) {
-            let apps = KnownBundleIDs.suspectedPointerTools(running: env.system.runningBundleIDs())
-            return .conflict(deviceName: entry.name, suspectedApps: apps)
-        }
-        return .active(deviceCount: held.count)
     }
 
     func setNotice(_ notice: RecoveryNotice?) {
@@ -349,22 +413,12 @@ private extension RawMouseController {
     /// Saves the held entries, or clears the record when there are none. Returns false when the store failed.
     @discardableResult
     func persist() -> Bool {
-        guard !held.isEmpty else {
-            return attempt("clear recovery record") { try env.store.clear() }
-        }
-        let record = RecoveryRecord(bootSessionID: env.system.bootSessionID, updatedAt: now, devices: held)
-        return attempt("save recovery record") { try env.store.save(record) }
-    }
-
-    @discardableResult
-    func attempt(_ what: String, _ operation: () throws -> Void) -> Bool {
-        do {
-            try operation()
-            return true
-        } catch {
-            env.logger?.log(.error, "Raw Mouse: could not \(what)")
-            return false
-        }
+        RecoveryRecordWriter(
+            store: env.store,
+            bootSessionID: env.system.bootSessionID,
+            clock: env.clock,
+            logger: env.logger,
+        ).write(held)
     }
 
     func makeEntry(for device: PointerDevice, original: Int32) -> HeldDevice {
@@ -373,7 +427,6 @@ private extension RawMouseController {
             key: device.accelerationKey,
             original: original,
             globalAtCapture: env.devices.systemAcceleration(),
-            name: device.name,
             vendorID: device.vendorID,
             productID: device.productID,
         )
@@ -383,14 +436,9 @@ private extension RawMouseController {
         held.firstIndex { $0.registryID == id.registryID }
     }
 
-    func deviceID(of entry: HeldDevice) -> PointerDeviceID {
-        PointerDeviceID(registryID: entry.registryID)
-    }
-
     func removeHeld(_ id: PointerDeviceID) {
         held.removeAll { $0.registryID == id.registryID }
-        conflicted.remove(id)
-        entriesBeforeRewrites[id] = nil
-        detector.forget(id)
+        conflicts.forget(id)
+        missedScans.forget(id)
     }
 }

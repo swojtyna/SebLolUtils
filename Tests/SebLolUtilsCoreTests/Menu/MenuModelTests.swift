@@ -127,7 +127,7 @@ struct MenuModelTests {
         #expect(sut.icon == expected)
     }
 
-    @Test("F. Write failed: Try Again row with Option-only diagnostics, toggle unchecked, preference kept")
+    @Test("F. Write failed: Try Again row with Option-only diagnostics, toggle stays checked (feature on)")
     func writeFailed() {
         let sut = MenuModel(state: AppState(isRawMouseEnabled: true, rawMouseStatus: .writeFailed))
 
@@ -139,7 +139,7 @@ struct MenuModelTests {
             ),
             MenuItemModel(.separator),
         ])
-        #expect(sut.items[5] == rawMouseToggle(subtitle: "Failed – your settings are unchanged", isOn: false))
+        #expect(sut.items[5] == rawMouseToggle(subtitle: "Failed – your settings are unchanged", isOn: true))
     }
 
     @Test("Restore pending: Restore Now warning above a still-checked toggle")
@@ -171,6 +171,15 @@ struct MenuModelTests {
 
         #expect(sut.items[1] == MenuItemModel(.info(
             title: "✓ Restored pointer settings after SebLolUtils quit unexpectedly",
+        )))
+    }
+
+    @Test("Corrupt record notice tells the user how macOS gives the value back")
+    func corruptRecordNotice() {
+        let sut = MenuModel(state: AppState(recoveryNotice: .corruptRecordMovedAside))
+
+        #expect(sut.items[1] == MenuItemModel(.info(
+            title: "Saved pointer settings were unreadable · replug the mouse or move the Tracking speed slider",
         )))
     }
 

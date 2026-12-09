@@ -21,7 +21,8 @@ private extension MenuModel {
         static let lobby = "League client open"
         static let inMatch = "In match"
         static let restoredAfterCrash = "✓ Restored pointer settings after SebLolUtils quit unexpectedly"
-        static let corruptRecord = "Saved pointer settings were unreadable · check System Settings → Mouse"
+        static let corruptRecord = "Saved pointer settings were unreadable · "
+            + "replug the mouse or move the Tracking speed slider"
         static let writeFailed = "⚠︎ Raw Mouse couldn't turn off acceleration · Try Again"
         static let restorePending = "⚠︎ Pointer settings not restored · Restore Now"
         static let loginApproval = "⚠︎ Allow SebLolUtils in Login Items…"
@@ -115,11 +116,10 @@ private extension MenuModel {
     }
 
     static func rawMouseRows(_ state: AppState) -> [MenuItemModel] {
-        let isOn = state.isRawMouseEnabled && state.rawMouseStatus != .writeFailed
         let toggle = MenuItemModel(.toggle(
             title: Text.rawMouse,
             subtitle: rawMouseSubtitle(state),
-            isOn: isOn,
+            isOn: state.isRawMouseEnabled,
             isEnabled: true,
             action: .toggleRawMouse,
         ))

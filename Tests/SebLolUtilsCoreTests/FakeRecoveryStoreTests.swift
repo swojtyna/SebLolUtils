@@ -3,13 +3,13 @@ import SebLolUtilsCore
 import Testing
 
 @Suite("In-memory recovery store")
-struct InMemoryRecoveryStoreTests {
+struct FakeRecoveryStoreTests {
 
     @Test("Save then clear is recorded in order on the shared log")
     func saveThenClear() throws {
         let log = FakeCallLog()
         let devices = FakePointerDeviceService(log: log)
-        let sut = InMemoryRecoveryStore(log: log)
+        let sut = FakeRecoveryStore(log: log)
         let record = RecoveryRecord(bootSessionID: "boot-1", updatedAt: Date(timeIntervalSince1970: 0), devices: [])
         let id = PointerDeviceID(registryID: 1)
 
@@ -23,7 +23,7 @@ struct InMemoryRecoveryStoreTests {
 
     @Test("A failing save throws and keeps the previous state")
     func failingSave() {
-        let sut = InMemoryRecoveryStore(stored: .corrupt)
+        let sut = FakeRecoveryStore(stored: .corrupt)
         sut.failSaves = true
         let record = RecoveryRecord(bootSessionID: "boot-1", updatedAt: Date(timeIntervalSince1970: 0), devices: [])
 

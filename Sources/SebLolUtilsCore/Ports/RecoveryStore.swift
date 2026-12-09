@@ -1,3 +1,4 @@
+@MainActor
 public protocol RecoveryStore: AnyObject {
 
     func load() -> RecoveryLoadResult
