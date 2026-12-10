@@ -1,14 +1,20 @@
 # Plan
 
 ## Handoff (overwrite each session, ≤ 3 KB)
-- 2026-12-09 night: v0.2.0 released (built locally from tag, signed with the stable self-signed identity
-  "SebLolUtils Local Signing"; DR = identifier + certificate leaf). CI tag signing: secrets MACOS_SIGNING_P12_BASE64/
-  _PASSWORD/_IDENTITY; trust step removed (hung on GUI prompt); sign-by-hash without trust is UNVERIFIED on CI —
-  check on the next tag (`Show signature` step must print the certificate leaf).
-- Local builds sign with the same identity via untracked `.signing-identity`.
-- Open user tests: Cursor Lock effectiveness (debug CSV log enabled: ~/Library/Logs/<bundle id>/cursor-lock.csv),
-  minimize/⌘Tab release (window-visibility fix), Hot Corners (user has none), Restore League Cursor in real matches.
-- Later: Developer ID when the user buys an Apple account (users re-grant once).
+- 2026-12-10: v0.2.0 released + installed on the user's Mac (main 564d43a+). Signed with the stable self-signed
+  identity "SebLolUtils Local Signing" (DR = identifier + certificate leaf), so TCC grants survive rebuilds; local
+  builds use it via untracked `.signing-identity`. CI tag signing via secrets MACOS_SIGNING_P12_BASE64/_PASSWORD/
+  _IDENTITY, sign by SHA-1 without trust step — UNVERIFIED on CI; check the `Show signature` step on the next tag.
+- Permissions: fresh-process reads (`--check-permissions`) + one auto-relaunch after a grant (ADR-028); user confirmed
+  it works after one remove/re-add.
+- Game visibility fix: match counts as frontmost only with a visible GameClient window (polled 1 Hz).
+- Riot hotfix 16.24.8469498 arrived 2026-12-10; unknown if it fixes the mouse (user to test with Raw Mouse off +
+  in-game "Use software mouse").
+- Open user tests in real matches: Cursor Lock effectiveness (debug CSV ON:
+  ~/Library/Logs/io.github.swojtyna.SebLolUtils/cursor-lock.csv), ⌘Tab/minimize release, Restore League Cursor
+  (no false A presses). Hot Corners untested (user has none).
+- Later: Developer ID when the user buys an Apple account (users re-grant once); real screenshots for README
+  (needs Screen Recording for the terminal).
 
 ## Milestones
 | # | Scope | Owner | Status |
